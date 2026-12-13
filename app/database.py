@@ -8,11 +8,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
-from zoneinfo import ZoneInfo
+from .config import DATA_DIR, HO_CHI_MINH_TZ, settings
 
-from .config import DATA_DIR, settings
-
-HO_CHI_MINH = ZoneInfo("Asia/Ho_Chi_Minh")
+HO_CHI_MINH = HO_CHI_MINH_TZ
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;

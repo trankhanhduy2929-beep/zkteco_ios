@@ -10,7 +10,6 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
@@ -34,7 +33,7 @@ from .auth import (
     login_allowed,
     record_login_failure,
 )
-from .config import ROOT_DIR, settings
+from .config import HO_CHI_MINH_TZ, ROOT_DIR, settings
 from .database import (
     attendance_source_key,
     audit,
@@ -109,7 +108,7 @@ _live_condition: asyncio.Condition | None = None
 _live_revision = 0
 _sync_lock = threading.Lock()
 
-HO_CHI_MINH = ZoneInfo("Asia/Ho_Chi_Minh")
+HO_CHI_MINH = HO_CHI_MINH_TZ
 TEMPORARY_TIME_STATE_KEY = "temporary_time_session"
 RESTORE_RETRY_SECONDS = 5
 

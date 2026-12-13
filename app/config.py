@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from datetime import timedelta, timezone
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -21,6 +22,26 @@ def _load_dotenv() -> None:
 
 def _as_bool(value: str) -> bool:
     return value.lower() in {"1", "true", "yes", "on"}
+
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # Python < 3.9
+    ZoneInfo = None  # type: ignore[assignment,misc]
+
+
+def _ho_chi_minh_zone():
+    if ZoneInfo is not None:
+        try:
+            return ZoneInfo("Asia/Ho_Chi_Minh")
+        except Exception:
+            pass
+    # Thiết bị thiếu dữ liệu tzdata (iSH/iOS): Việt Nam không đổi giờ theo mùa
+    # từ 1975 nên GMT+7 cố định cho kết quả đúng với mọi mốc thời gian hiện đại.
+    return timezone(timedelta(hours=7), "Asia/Ho_Chi_Minh")
+
+
+HO_CHI_MINH_TZ = _ho_chi_minh_zone()
 
 
 _load_dotenv()

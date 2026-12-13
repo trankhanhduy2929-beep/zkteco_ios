@@ -16,6 +16,8 @@ fi
 echo "[chamcong] Kiem tra cong cu (git, python3)..."
 command -v git >/dev/null 2>&1 || apk add --no-cache git || true
 command -v "$PY" >/dev/null 2>&1 || apk add --no-cache python3 || true
+"$PY" -c "from zoneinfo import ZoneInfo; ZoneInfo('Asia/Ho_Chi_Minh')" >/dev/null 2>&1 || apk add --no-cache tzdata || true
+"$PY" -c "from zoneinfo import ZoneInfo; ZoneInfo('Asia/Ho_Chi_Minh')" >/dev/null 2>&1 || "$PY" -m pip install -q tzdata || true
 
 if [ -d "$DIR/.git" ]; then
   echo "[chamcong] Da co code, dang cap nhat..."
