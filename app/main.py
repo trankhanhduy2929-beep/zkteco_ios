@@ -896,7 +896,8 @@ async def live_attendance_updates(
             async with _live_condition:
                 if revision == _live_revision:
                     await asyncio.wait_for(_live_condition.wait(), timeout=wait_seconds)
-        except TimeoutError:
+        except (TimeoutError, asyncio.TimeoutError):
+            # Python 3.9 (iSH) ném asyncio.TimeoutError, Python >= 3.11 đổi thành TimeoutError.
             pass
         snapshot = _live_attendance_snapshot(after_id)
     return snapshot

@@ -225,6 +225,15 @@ def test_ios_preset_crud_without_device(ios_client):
     assert status == 200 and listing["total"] == 0
 
 
+def test_ios_live_poll_timeout_returns_empty(ios_client):
+    # Hết thời gian chờ long-poll phải trả 200 rỗng, không phải 500
+    # (trên Python 3.9 của iSH, wait_for ném asyncio.TimeoutError).
+    status, _, payload = ios_client.json("GET", "/api/attendance/live?after_id=0&wait=1")
+    assert status == 200
+    assert payload["items"] == []
+    assert payload["latest_id"] == 0
+
+
 def test_ios_device_unreachable_is_503(ios_client):
     status, _, payload = ios_client.json("GET", "/api/device/status")
     assert status == 503 and payload["detail"]

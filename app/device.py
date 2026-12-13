@@ -116,7 +116,7 @@ class ZKDevice:
 
     def status(self) -> dict[str, Any]:
         metadata = self._cached_metadata()
-        current_time = self._cached_time(0.75)
+        current_time = self._cached_time(5)
         if metadata is not None and current_time is not None:
             return {
                 "online": True,
@@ -126,7 +126,7 @@ class ZKDevice:
             }
         with self._lock:
             metadata = self._cached_metadata()
-            current_time = self._cached_time(0.75)
+            current_time = self._cached_time(5)
             if metadata is not None and current_time is not None:
                 return {
                     "online": True,
@@ -207,7 +207,7 @@ class ZKDevice:
             self._live_error = "Đang kết nối lại theo IP mới"
         return previous
 
-    def get_time(self, max_age_seconds: float = 0.75) -> datetime:
+    def get_time(self, max_age_seconds: float = 5) -> datetime:
         cached = self._cached_time(max_age_seconds)
         if cached is not None:
             return cached

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.13
+
+- Sửa lỗi long-poll trả 500 trên Python 3.9 (iSH): hết thời gian chờ, `asyncio.wait_for` ném `asyncio.TimeoutError` thay vì `TimeoutError` nên trước đây lọt thành lỗi máy chủ.
+- Bản chạy trên iPhone/iSH: Safari đóng kết nối long-poll không còn in traceback `ConnectionResetError` ra console; file tĩnh được cache trên iPhone (có gắn version) nên mở giao diện nhanh hơn; giờ thiết bị được cache 5 giây nên các thao tác đặt giờ không phải nối lại máy chấm công liên tục.
+
 ## 2.0.12
 
 - Quét dò máy ZKTeco chờ phản hồi cổng lâu hơn (1 giây thay vì 0,35 giây) để không quét hụt trên iSH/iPhone; console iOS in rõ đã quét dải nào, bao nhiêu IP mở cổng 4370 và IP nào tìm thấy.

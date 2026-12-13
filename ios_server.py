@@ -564,10 +564,22 @@ _STATIC_TYPES = {
 }
 
 
+class Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):  # noqa: D102
+        exc_type = sys.exc_info()[0]
+        if exc_type is not None and issubclass(
+            exc_type, (ConnectionResetError, BrokenPipeError)
+        ):
+            return  # Safari đóng long-poll cũ là chuyện bình thường, không in traceback
+        super().handle_error(request, client_address)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):  # giữ console Pyto gọn
+        if "/api/attendance/live" in getattr(self, "path", ""):
+            return  # long-poll lặp mỗi 10 giây, bỏ qua để console sạch và đỡ tốn CPU iSH
         print(f"[ios] {self.command} {self.path} -> {fmt % args if args else fmt}")
 
     # -- tiện ích gửi phản hồi -------------------------------------------------
@@ -584,7 +596,11 @@ class Handler(BaseHTTPRequestHandler):
                 "base-uri 'self'; form-action 'self'",
             )
             path = urlsplit(self.path).path
-            if path == "/" or path.startswith("/api/") or path.startswith("/static/"):
+            if path.startswith("/static/"):
+                # File tĩnh có gắn ?v=<version> nên cache được trên iPhone,
+                # đỡ tải lại app.js/styles.css ở mỗi lần mở (iSH đọc đĩa rất chậm).
+                self.send_header("Cache-Control", "public, max-age=3600")
+            elif path == "/" or path.startswith("/api/"):
                 self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
                 self.send_header("Pragma", "no-cache")
                 self.send_header("Expires", "0")
@@ -839,6 +855,12 @@ class Handler(BaseHTTPRequestHandler):
                 traceback.print_exc()
                 self._send_json(500, {"detail": f"Lỗi nội bộ: {exc}"})
 
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionResetError, BrokenPipeError):
+            pass
+
     do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = _handle
 
 
@@ -862,7 +884,7 @@ def main() -> None:
     keepalive = _pyto_keepalive()
     _start_loop()
     _start_auto_detect()
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    server = Server((HOST, PORT), Handler)
     url = f"http://{HOST}:{PORT}"
     print(f"[ios] Chấm Công đang chạy tại {url}")
     print(f"[ios] Máy ZKTeco: {settings.zk_ip}:{settings.zk_port} (đổi trong ios_config.json)")
