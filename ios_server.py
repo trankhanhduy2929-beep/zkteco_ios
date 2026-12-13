@@ -368,6 +368,32 @@ def _auto_detect_loop() -> None:
         time.sleep(60)
 
 
+def _suspension_watchdog() -> None:
+    """Báo ra console khi tiến trình từng bị iOS đóng băng lúc ở nền.
+
+    Chỉ để chẩn đoán: khoảng cách giữa hai nhịp kiểm tra 5 giây mà vọt lên
+    hơn 12 giây nghĩa là toàn bộ tiến trình bị treo trong lúc đó (iSH ở nền),
+    nên các yêu cầu từ Safari mới bị trễ.
+    """
+    last_wall = time.time()
+    while True:
+        time.sleep(5)
+        now = time.time()
+        gap = now - last_wall
+        last_wall = now
+        if gap > 12:
+            print(
+                f"[ios] Lưu ý: tiến trình vừa bị iOS đóng băng khoảng {gap:.0f} giây "
+                "khi ở nền rồi chạy lại"
+            )
+
+
+def _start_suspension_watchdog() -> None:
+    threading.Thread(
+        target=_suspension_watchdog, name="suspension-watchdog", daemon=True
+    ).start()
+
+
 def _start_auto_detect() -> None:
     threading.Thread(
         target=_auto_detect_loop, name="zk-auto-detect", daemon=True
@@ -929,6 +955,7 @@ def main() -> None:
     keepalive = _pyto_keepalive()
     _start_loop()
     _start_auto_detect()
+    _start_suspension_watchdog()
     server = Server((HOST, PORT), Handler)
     url = f"http://{HOST}:{PORT}"
     print(f"[ios] Chấm Công đang chạy tại {url}")

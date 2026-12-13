@@ -84,6 +84,11 @@ thư mục `data/` cạnh `ios_server.py`, không mất khi đóng/mở lại ap
 - **Chỉ sống khi Pyto còn chạy.** BackgroundTask giúp Pyto không bị iOS treo khi
   anh ở Safari, nhưng iOS vẫn có thể thu hồi tiến trình khi khóa máy lâu/nghe máy.
   Bị dừng giữa chừng thì mở lại Pyto và Run tiếp — dữ liệu không mất.
+- **Với iSH:** iOS đóng băng iSH ngay khi chuyển sang Safari nên lệnh từ web
+  (đặt giờ, đồng bộ...) chỉ chạy tiếp khi mở lại iSH. Bootstrap tự bật mẹo giữ
+  chạy nền bằng định vị của iSH (`cat /dev/location`, theo wiki iSH) — lần đầu
+  iOS sẽ hỏi quyền Vị trí cho iSH, hãy cho phép. Console iOS cũng in dòng
+  "tiến trình vừa bị iOS đóng băng khoảng ... giây" mỗi khi bị treo để dễ nhận biết.
 - **Theo dõi trực tiếp** chỉ hoạt động trong lúc Pyto còn sống. Bỏ lỡ lượt chấm nào,
   mở app bấm **Đồng bộ** là lấy lại đầy đủ từ máy.
 - **Giờ tạm tự khôi phục** cần Pyto còn sống đúng thời điểm hẹn. Nếu app bị dừng

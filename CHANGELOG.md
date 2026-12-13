@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.16
+
+- Bootstrap trên iSH tự bật mẹo giữ chạy nền bằng định vị (`cat /dev/location > /dev/null &` theo wiki iSH) để các thao tác từ Safari — đặt giờ, đồng bộ — chạy ngay khi iSH ở nền thay vì chờ mở lại iSH; console iOS báo mỗi khi tiến trình bị iOS đóng băng.
+
 ## 2.0.15
 
 - Bản chạy trên iPhone mặc định bỏ qua tạo tài khoản/đăng nhập (`"skip_auth": true` trong `ios_config.json`, hoặc biến môi trường `IOS_SKIP_AUTH=0` để tắt): mở địa chỉ máy chủ là vào thẳng giao diện. Bản Home Assistant giữ nguyên đăng nhập.
