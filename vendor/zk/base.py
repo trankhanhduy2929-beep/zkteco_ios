@@ -170,7 +170,9 @@ class ZK(object):
         if self.tcp:
             self.__sock = socket(AF_INET, SOCK_STREAM)
             self.__sock.settimeout(self.__timeout)
-            self.__sock.connect_ex(self.__address)
+            # connect() tôn trọng thời gian chờ ở trên (nối hỏng/thiếu máy sẽ
+            # dừng đúng hạn); connect_ex có thể trả về ngay khi chưa nối xong.
+            self.__sock.connect(self.__address)
         else:
             self.__sock = socket(AF_INET, SOCK_DGRAM)
             self.__sock.settimeout(self.__timeout)
@@ -227,12 +229,25 @@ class ZK(object):
         """
         return size!
         """
-        if len(packet)<=8:
+        if len(packet)<8:
             return 0
         tcp_header = unpack('<HHI', packet[:8])
         if tcp_header[0] == const.MACHINE_PREPARE_DATA_1 and tcp_header[1] == const.MACHINE_PREPARE_DATA_2:
             return tcp_header[2]
         return 0
+
+    def __recv_exact(self, size):
+        # Đọc đủ đúng số byte: TCP có thể chia gói phản hồi thành nhiều đoạn
+        # (hay gặp qua lớp giả lập mạng của iSH), đọc một lần sẽ bị hụt.
+        chunks = []
+        remaining = size
+        while remaining > 0:
+            chunk = self.__sock.recv(remaining)
+            if not chunk:
+                raise ZKNetworkError("connection closed by device")
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b''.join(chunks)
 
     def __send_command(self, command, command_string=b'', response_size=8):
         """
@@ -246,10 +261,11 @@ class ZK(object):
             if self.tcp:
                 top = self.__create_tcp_top(buf)
                 self.__sock.send(top)
-                self.__tcp_data_recv = self.__sock.recv(response_size + 8)
-                self.__tcp_length = self.__test_tcp_top(self.__tcp_data_recv)
+                top_bytes = self.__recv_exact(8)
+                self.__tcp_length = self.__test_tcp_top(top_bytes)
                 if self.__tcp_length == 0:
                     raise ZKNetworkError("TCP packet invalid")
+                self.__tcp_data_recv = top_bytes + self.__recv_exact(self.__tcp_length)
                 self.__header = unpack('<4H', self.__tcp_data_recv[8:16])
                 self.__data_recv = self.__tcp_data_recv[8:]
             else:
@@ -365,7 +381,9 @@ class ZK(object):
         self.end_live_capture = False
         if not self.ommit_ping and not self.helper.test_ping():
             raise ZKNetworkError("can't reach device (ping %s)" % self.__address[0])
-        if not self.force_udp and self.helper.test_tcp() == 0:
+        if not self.force_udp:
+            # Bản đóng gói cho iOS/iSH: bỏ bước dò TCP thử (mỗi lần nối mới tốn
+            # thêm một kết nối chờ tới 10 giây); thiết bị hiện đại dùng gói 72 byte.
             self.user_packet_size = 72 # default zk8
         self.__create_socket()
         self.__session_id = 0

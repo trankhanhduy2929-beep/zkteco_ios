@@ -69,6 +69,7 @@ def ios_client():
     env = {
         **os.environ,
         "CHAMCONG_IOS_STUB": "1",
+        "IOS_SKIP_AUTH": "0",
         "IOS_HOST": "127.0.0.1",
         "IOS_PORT": str(port),
         "APP_DATA_DIR": data_dir,
@@ -237,3 +238,62 @@ def test_ios_live_poll_timeout_returns_empty(ios_client):
 def test_ios_device_unreachable_is_503(ios_client):
     status, _, payload = ios_client.json("GET", "/api/device/status")
     assert status == 503 and payload["detail"]
+
+
+@pytest.fixture(scope="module")
+def ios_skip_client():
+    """Server iOS ở chế độ mặc định mới: bỏ qua đăng nhập, mở là vào thẳng."""
+    port = _free_port()
+    data_dir = tempfile.mkdtemp(prefix="cham-cong-ios-skip-")
+    env = {
+        **os.environ,
+        "CHAMCONG_IOS_STUB": "1",
+        "IOS_HOST": "127.0.0.1",
+        "IOS_PORT": str(port),
+        "APP_DATA_DIR": data_dir,
+        "ZK_IP": "192.0.2.1",
+        "ZK_TIMEOUT": "1",
+        "PYTHONUNBUFFERED": "1",
+    }
+    env.pop("IOS_SKIP_AUTH", None)  # để mặc định của ios_server: skip_auth=True
+    proc = subprocess.Popen(
+        [sys.executable, "ios_server.py"],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    client = _Client(port)
+    try:
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                output = proc.stdout.read() if proc.stdout else ""
+                raise AssertionError(f"ios_server (skip-auth) exited early:\n{output}")
+            try:
+                status, _, _ = client.request("GET", "/api/health")
+                if status == 200:
+                    break
+            except OSError:
+                time.sleep(0.3)
+        else:
+            raise AssertionError("ios_server (skip-auth) did not become healthy")
+        yield client
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=10)
+
+
+def test_ios_skip_auth_goes_straight_in(ios_skip_client):
+    # Chưa tạo tài khoản, chưa đăng nhập: mở / là vào thẳng giao diện chính.
+    status, _, data = ios_skip_client.request("GET", "/")
+    assert status == 200 and "page-dashboard" in data.decode("utf-8")
+    status, _, me = ios_skip_client.json("GET", "/api/me")
+    assert status == 200 and me == {"username": "admin"}
+    status, _, dashboard = ios_skip_client.json("GET", "/api/dashboard")
+    assert status == 200 and dashboard["employees"] == 0

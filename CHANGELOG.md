@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.15
+
+- Bản chạy trên iPhone mặc định bỏ qua tạo tài khoản/đăng nhập (`"skip_auth": true` trong `ios_config.json`, hoặc biến môi trường `IOS_SKIP_AUTH=0` để tắt): mở địa chỉ máy chủ là vào thẳng giao diện. Bản Home Assistant giữ nguyên đăng nhập.
+- `pyzk` đóng gói cho iOS bỏ bước dò TCP thừa khi nối mới và đọc đủ gói phản hồi TCP bị chia nhỏ nhiều đoạn — hai nguyên nhân khiến thao tác đặt giờ chờ lâu/hụt gói trên iSH.
+- Thao tác chạm tới máy chấm công quá hạn trên iOS trả 503 "Máy chấm công đang bận..." thay vì 500 kèm traceback.
+
 ## 2.0.14
 
 - Sửa lỗi khoá của phiên giờ tạm gắn nhầm event-loop trên Python 3.9 (iSH) gây `RuntimeError: attached to a different loop` và treo các thao tác đặt giờ khi có tranh chấp; khoá giờ gắn với loop đang chạy.

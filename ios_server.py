@@ -19,6 +19,7 @@ thư viện chuẩn của Python + module `zk` đi kèm trong thư mục vendor/
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import json
 import os
 import re
@@ -263,6 +264,17 @@ for _key in ("zk_ip", "zk_port", "zk_password", "zk_timeout",
     if _key in _cfg:
         object.__setattr__(settings, _key, _cfg[_key])
 _preferred_serial = str(_cfg.get("zk_serial") or "")
+# Bản chạy trong iPhone mặc định bỏ qua tạo tài khoản/đăng nhập ("bấm là vô luôn")
+# khi file ios_config không đặt "skip_auth": false. Chỉ nên dùng trên iPhone cá
+# nhân truy cập localhost; muốn bật lại đăng nhập hãy đặt skip_auth=false.
+_env_skip = os.getenv("IOS_SKIP_AUTH")
+_skip_auth = (
+    _env_skip.strip().lower() in {"1", "true", "yes", "on"}
+    if _env_skip is not None
+    else _cfg.get("skip_auth", True) is not False
+)
+if _skip_auth:
+    print("[ios] Bỏ qua đăng nhập (skip_auth) cho bản chạy trên iPhone này")
 # Mỗi lần nối mới, pyzk chạy lệnh ping hệ thống chờ tới 5 giây (trên iSH còn chậm
 # hơn do giả lập) rồi mới bắt tay — bỏ qua trên iOS, bước bắt tay ngay sau đã
 # xác minh thiết bị. Đồng thời chờ phản hồi tối đa 4 giây là dư cho mạng LAN.
@@ -366,7 +378,11 @@ def _call(fn, /, *args, timeout: float = 120, **kwargs):
     """Gọi hàm xử lý của app/main.py; hàm async chạy trên event-loop riêng."""
     if asyncio.iscoroutinefunction(fn):
         future = asyncio.run_coroutine_threadsafe(fn(*args, **kwargs), _loop)
-        return future.result(timeout=timeout)
+        try:
+            return future.result(timeout=timeout)
+        except concurrent.futures.TimeoutError:
+            future.cancel()
+            raise
     return fn(*args, **kwargs)
 
 
@@ -404,6 +420,8 @@ def _fake_request(handler: BaseHTTPRequestHandler, query: dict, path: str) -> Fa
 
 
 def _require_user(handler, query, path) -> str:
+    if _skip_auth:
+        return "admin"
     try:
         return auth_module.current_user(_fake_request(handler, query, path))
     except Exception as exc:  # stub hoặc FastAPI HTTPException
@@ -693,6 +711,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(200, {"status": "ok"})
 
             if path == "/" and method in ("GET", "HEAD"):
+                if _skip_auth:
+                    return self._send_result(
+                        TemplateResult(
+                            "index.html",
+                            {
+                                "base_path": "/",
+                                "device_ip": settings.zk_ip,
+                                "auth_disabled": True,
+                            },
+                        )
+                    )
                 result = main_module.home(_fake_request(self, query, "/"))
                 return self._send_result(result)
 
@@ -802,7 +831,7 @@ class Handler(BaseHTTPRequestHandler):
                     value=query.get("value", ""), username=user,
                 ))
             if path == "/api/device/time" and method == "GET":
-                return self._send_result(_call(m.get_device_time, timeout=30, username=user))
+                return self._send_result(_call(m.get_device_time, timeout=15, username=user))
             if path == "/api/device/time" and method == "POST":
                 return self._send_result(_call(m.set_device_time, _time_input(self._json_body()), username=user))
             if path == "/api/device/time/ho-chi-minh" and method == "POST":
@@ -860,6 +889,9 @@ class Handler(BaseHTTPRequestHandler):
         except DeviceError as exc:
             self._send_json(503, {"detail": str(exc)})
         except Exception as exc:  # stub/FastAPI HTTPException và lỗi bất ngờ
+            if isinstance(exc, (TimeoutError, concurrent.futures.TimeoutError)):
+                self._send_json(503, {"detail": "Máy chấm công đang bận hoặc không phản hồi kịp. Hãy thử lại sau vài giây."})
+                return
             status = getattr(exc, "status_code", None)
             if status:
                 detail = getattr(exc, "detail", None) or str(exc)

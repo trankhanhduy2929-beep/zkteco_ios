@@ -4,5 +4,6 @@
   "zk_password": 0,
   "zk_timeout": 8,
   "zk_force_udp": false,
-  "zk_omit_ping": false
+  "zk_omit_ping": false,
+  "skip_auth": true
 }

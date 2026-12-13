@@ -58,9 +58,12 @@ hoặc mở Pyto kiểm tra `ios_server.py` còn đang Run không (xem thêm m�
 4. Trong Pyto, mở `ios_server.py` và bấm **Run**. Console hiện:
    `Chấm Công đang chạy tại http://127.0.0.1:8765` — script tự mở Safari giúp anh
    (nếu Pyto bật được BackgroundTask).
-5. Lần đầu, app hiện trang **Tạo tài khoản quản trị** như bản web bình thường.
-   Từ lần sau chỉ cần đăng nhập. Muốn có icon như app thật: trong Safari bấm
-   **Chia sẻ → Thêm vào Màn hình chính**.
+5. Mặc định app **bỏ qua đăng nhập** — mở địa chỉ trên là vào thẳng giao diện,
+   không phải tạo tài khoản. Muốn bật lại đăng nhập, đặt `"skip_auth": false`
+   trong `ios_config.json` rồi chạy lại dòng bootstrap; khi đó app hiện trang
+   tạo tài khoản quản trị lần đầu như bản web bình thường. Lưu ý bỏ qua đăng nhập
+   chỉ nên dùng trên iPhone cá nhân (server nghe ở localhost trên máy này).
+   Muốn có icon như app thật: trong Safari bấm **Chia sẻ → Thêm vào Màn hình chính**.
 6. Cho phép Pyto truy cập mạng nội bộ khi iOS hỏi (hoặc bật sẵn tại
    **Cài đặt → Quyền riêng tư → Mạng nội bộ → Pyto**). Thiếu quyền này app sẽ không
    nối được máy chấm công.
