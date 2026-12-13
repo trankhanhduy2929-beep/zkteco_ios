@@ -13,7 +13,38 @@ tái sử dụng nguyên logic của `app/main.py` (đồng bộ, bảng công, 
 đăng nhập) nên kết quả giống hệt bản Home Assistant. Thư viện `pyzk` (thuần Python)
 đã đóng gói sẵn trong `vendor/zk/` — không phải cài thêm gì cả.
 
-## Cách cài (làm một lần)
+## Cách nhanh nhất — dán đúng 1 dòng
+
+Mở Terminal của Pyto (hoặc iSH) trên iPhone, dán nguyên dòng này rồi Enter:
+
+```sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/trankhanhduy2929-beep/zkteco_ios/main/bootstrap.sh 2>/dev/null || wget -qO- https://raw.githubusercontent.com/trankhanhduy2929-beep/zkteco_ios/main/bootstrap.sh)"
+```
+
+Nó tự làm hết: cài `git`/`python3` nếu thiếu (iSH), tải code (hoặc cập nhật bản đã có)
+vào thư mục `zkteco_ios`, tạo `ios_config.json` từ mẫu, rồi chạy server.
+**Lần sau cứ mở Terminal, dán lại đúng dòng đó** — tự cập nhật code rồi chạy tiếp,
+không phải cài lại gì. Cần đổi IP máy chấm công thì sửa trường `zk_ip` trong
+`ios_config.json` (file tự tạo cạnh `ios_server.py`) rồi chạy lại dòng trên.
+
+## Icon ngoài màn hình — chạm là chạy (chỉ làm được với Pyto)
+
+iSH chưa có URL scheme để tự chạy lệnh từ icon (vẫn là feature request đang mở),
+nên icon tự động chỉ làm được qua Pyto. iOS cũng không cho app nào tự thêm icon
+ra màn hình, nên bước tạo icon phải bấm tay một lần — các lần sau chỉ chạm là chạy:
+
+1. Chạy dòng bootstrap ở trên trong Pyto một lần (code nằm ở thư mục `zkteco_ios`).
+2. Mở app **Shortcuts** → dấu **+** → **Add Action** → tìm **Pyto** → **Run Script**
+   → chọn file `ios_server.py` trong thư mục `zkteco_ios` → tắt **Show Console** nếu có.
+3. Thêm action **Wait** 3 giây, rồi action **Open URLs** nhập `http://127.0.0.1:8765`.
+4. Bấm tên shortcut ở trên cùng, đổi thành **Chấm Công** → mở thông tin shortcut →
+   **Add to Home Screen** → chọn màu/icon nếu thích → **Add**.
+
+Từ đó chạm icon **Chấm Công** là Pyto chạy server rồi Safari mở sẵn giao diện.
+Nếu Safari hiện không kết nối được, server chưa kịp lên — chờ vài giây rồi mở lại,
+hoặc mở Pyto kiểm tra `ios_server.py` còn đang Run không (xem thêm mục Giới hạn).
+
+## Cách cài thủ công (dự phòng)
 
 1. Cài **Pyto** từ App Store (bản miễn phí; cần iOS 15 trở lên).
    - Pyto có module `background` giữ tiến trình sống khi anh chuyển sang Safari — đây là lý do chọn Pyto.
