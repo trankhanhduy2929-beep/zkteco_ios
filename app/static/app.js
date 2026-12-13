@@ -943,6 +943,23 @@ async function connectDeviceIp(ip, button) {
   }
 }
 
+async function manualConnectDevice(button) {
+  const ip = $('#manual-device-ip')?.value.trim() || '';
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+    toast('Hãy nhập đúng địa chỉ IP, ví dụ 192.168.1.200', 'error');
+    return;
+  }
+  setBusy(button, true, 'Đang kết nối…');
+  try {
+    const data = await api('/api/device/auto-connect', {method:'POST', body: JSON.stringify({ip})});
+    finishAutoConnect(data);
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    setBusy(button, false);
+  }
+}
+
 async function autoConnectDevice(button) {
   setBusy(button, true, 'Đang dò trong LAN…');
   try {
@@ -1097,6 +1114,7 @@ function bindEvents() {
   $('#scan-network-btn').addEventListener('click', openNetworkScan);
   $('#auto-connect-btn')?.addEventListener('click', event => autoConnectDevice(event.currentTarget));
   $('#auto-connect-modal-btn')?.addEventListener('click', event => autoConnectDevice(event.currentTarget));
+  $('#manual-connect-btn')?.addEventListener('click', event => manualConnectDevice(event.currentTarget));
   $('#network-scan-form').addEventListener('submit', scanNetwork);
   $('#network-scan-table').addEventListener('click', event => {
     const connectButton = event.target.closest('.connect-ip');

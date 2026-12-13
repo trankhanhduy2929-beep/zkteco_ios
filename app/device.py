@@ -248,13 +248,25 @@ class ZKDevice:
             raise DeviceError("Dải quét tối đa 1024 địa chỉ (/22); hãy thu hẹp CIDR")
 
         hosts = [str(host) for host in network.hosts()]
+        started_at = monotonic()
+        probe_errors: list[str] = []
 
         def port_open(ip: str) -> str | None:
             try:
                 with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                    sock.settimeout(0.35)
-                    return ip if sock.connect_ex((ip, settings.zk_port)) == 0 else None
-            except OSError:
+                    sock.settimeout(1.0)
+                    result_code = sock.connect_ex((ip, settings.zk_port))
+                    if result_code == 0:
+                        return ip
+                    if result_code != 111 and len(probe_errors) < 1:
+                        # 111 = Connection refused (máy reachable nhưng đóng cổng):
+                        # không ghi nhận để tránh nhiễu chẩn đoán. Lỗi khác như
+                        # Network unreachable/Permission hiện nguyên văn ra log.
+                        probe_errors.append(f"errno {result_code}")
+                    return None
+            except OSError as exc:
+                if len(probe_errors) < 1:
+                    probe_errors.append(str(exc))
                 return None
 
         with ThreadPoolExecutor(max_workers=min(64, max(1, len(hosts)))) as pool:
@@ -288,6 +300,8 @@ class ZKDevice:
             "scanned_hosts": len(hosts),
             "open_port_hosts": len(candidates),
             "devices": devices,
+            "elapsed_seconds": round(monotonic() - started_at, 2),
+            "first_probe_error": probe_errors[0] if probe_errors else "",
         }
 
     def live_status(self) -> dict[str, Any]:

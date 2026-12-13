@@ -319,7 +319,25 @@ def _auto_detect_loop() -> None:
                     f"(trước: {previous}); đã nhớ cho lần sau: {persisted}"
                 )
                 return
-            print("[ios] Chưa thấy máy ZKTeco nào trong LAN, 60 giây sau dò lại...")
+            print(
+                f"[ios] Đã quét {result['scanned_hosts']} IP trong {result['cidr']} "
+                f"({result.get('elapsed_seconds', '?')} giây), "
+                f"{result['open_port_hosts']} IP mở cổng 4370, "
+                f"thấy {len(result['devices'])} máy ZKTeco"
+                + (
+                    f"; lỗi socket mẫu: {result['first_probe_error']}"
+                    if result.get("first_probe_error") and not result["open_port_hosts"]
+                    else ""
+                )
+            )
+            if result["devices"]:
+                print(
+                    "[ios] IPs tìm thấy: "
+                    + ", ".join(str(item["ip"]) for item in result["devices"])
+                    + " — mở giao diện web, bấm Kết nối ở đúng máy; "
+                    "app sẽ nhớ serial cho lần sau."
+                )
+            print("[ios] 60 giây sau dò lại...")
         except Exception:  # noqa: BLE001
             traceback.print_exc()
         time.sleep(60)

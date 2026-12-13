@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.12
+
+- Quét dò máy ZKTeco chờ phản hồi cổng lâu hơn (1 giây thay vì 0,35 giây) để không quét hụt trên iSH/iPhone; console iOS in rõ đã quét dải nào, bao nhiêu IP mở cổng 4370 và IP nào tìm thấy.
+- Thêm ô nhập IP thủ công trong hộp thoại dò thiết bị: kết nối thẳng tới IP lấy trên màn hình máy chấm công và ghi nhớ như các cách tự dò khác.
+
 ## 2.0.11
 
 - Tự dò IP máy ZKTeco trong LAN và tự kết nối (`POST /api/device/auto-connect`): chọn đúng máy theo serial đã nhớ khi có nhiều máy, lưu IP + serial vào `ios_config.json` để lần sau tự kết nối; bản chạy trên iPhone tự dò lại ngay khi khởi động nếu IP đã nhớ không còn đúng.
