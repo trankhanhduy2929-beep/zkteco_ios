@@ -33,7 +33,7 @@ from .auth import (
     login_allowed,
     record_login_failure,
 )
-from .config import HO_CHI_MINH_TZ, ROOT_DIR, settings
+from .config import HO_CHI_MINH_TZ, ROOT_DIR, persist_zk_ip, read_ios_config, settings
 from .database import (
     attendance_source_key,
     audit,
@@ -44,7 +44,7 @@ from .database import (
     row_dict,
     verify_password,
 )
-from .device import DeviceError, device
+from .device import DeviceError, choose_device_candidate, device
 
 app = FastAPI(title="Chấm Công Local", docs_url=None, redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
@@ -95,6 +95,11 @@ class TimePresetInput(BaseModel):
 
 class ConfirmInput(BaseModel):
     confirmation: str
+
+
+class AutoConnectInput(BaseModel):
+    cidr: str = Field(default="", max_length=64)
+    ip: str = Field(default="", max_length=64)
 
 
 class SyncInProgress(RuntimeError):
@@ -1652,6 +1657,69 @@ async def discover_zkteco_devices(
             },
         )
     return result
+
+
+def _adopt_device_ip(candidate: dict[str, Any], username: str) -> dict[str, Any]:
+    """Đổi sang IP máy chấm công vừa dò được và nhớ lại cho lần sau (nếu chạy iOS)."""
+    ip = str(candidate["ip"])
+    serial = str(candidate.get("serial_number") or "")
+    previous_ip = device.set_ip(ip)
+    try:
+        persisted = persist_zk_ip(ip, serial or None)
+    except OSError:
+        persisted = False
+    status: dict[str, Any] | None = None
+    try:
+        status = device.status()
+    except DeviceError:
+        status = None
+    with db() as conn:
+        audit(
+            conn,
+            username,
+            "auto_connect_device",
+            "device",
+            ip,
+            {
+                "previous_ip": previous_ip,
+                "serial_number": serial,
+                "persisted": persisted,
+            },
+        )
+    return {
+        "ip": ip,
+        "previous_ip": previous_ip,
+        "serial_number": serial,
+        "persisted": persisted,
+        "platform": candidate.get("platform"),
+        "device": status,
+    }
+
+
+@app.post("/api/device/auto-connect")
+async def auto_connect_device(
+    data: AutoConnectInput, username: str = Depends(current_user)
+) -> dict[str, Any]:
+    if data.ip.strip():
+        candidate = await asyncio.to_thread(device.probe, data.ip.strip())
+        adopted = await asyncio.to_thread(_adopt_device_ip, candidate, username)
+        return {"adopted": adopted, "candidates": [candidate]}
+
+    result = await asyncio.to_thread(device.discover, data.cidr)
+    candidates = list(result["devices"])
+    if not candidates:
+        raise HTTPException(
+            404,
+            "Không tìm thấy máy ZKTeco nào trong mạng LAN. Kiểm tra máy đang bật "
+            "và nằm cùng mạng với thiết bị này, rồi thử lại.",
+        )
+    chosen = choose_device_candidate(
+        candidates, str(read_ios_config().get("zk_serial") or "")
+    )
+    if chosen is None:
+        return {"adopted": None, "candidates": candidates, "scanned": result}
+    adopted = await asyncio.to_thread(_adopt_device_ip, chosen, username)
+    return {"adopted": adopted, "candidates": [chosen], "scanned": result}
 
 
 @app.post("/api/device/restart", status_code=204)

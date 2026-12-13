@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass
 from datetime import timedelta, timezone
@@ -64,3 +65,34 @@ class Settings:
 
 
 settings = Settings()
+
+
+def read_ios_config() -> dict:
+    """Đọc ios_config.json cạnh project (chỉ tồn tại khi chạy độc lập trên iPhone)."""
+    path = ROOT_DIR / "ios_config.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def persist_zk_ip(ip: str, serial: str | None = None) -> bool:
+    """Ghi IP máy chấm công (và serial để nhận diện) vào ios_config.json.
+
+    Chỉ ghi khi file đã tồn tại (bootstrap/iOS tự tạo lúc khởi động);
+    bản Home Assistant không có file này nên trả False — IP chỉ đổi trong lần chạy.
+    """
+    path = ROOT_DIR / "ios_config.json"
+    if not path.exists():
+        return False
+    data = read_ios_config()
+    data["zk_ip"] = ip
+    if serial:
+        data["zk_serial"] = serial
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return True

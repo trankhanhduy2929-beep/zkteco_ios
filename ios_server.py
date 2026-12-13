@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import threading
+import time
 import traceback
 import types
 import urllib.parse
@@ -226,21 +227,42 @@ else:
 
 import app.main as main_module  # noqa: E402
 from app import auth as auth_module  # noqa: E402
-from app.config import ROOT_DIR, settings  # noqa: E402
-from app.device import DeviceError  # noqa: E402
+from app.config import ROOT_DIR, persist_zk_ip, read_ios_config, settings  # noqa: E402
+from app.database import audit, db  # noqa: E402
+from app.device import DeviceError, choose_device_candidate, device  # noqa: E402
 
-# Cấu hình máy ZKTeco trên iPhone: đặt file ios_config.json cạnh ios_server.py,
+# Cấu hình máy ZKTeco trên iPhone: file ios_config.json cạnh ios_server.py,
 # ví dụ {"zk_ip": "192.168.1.100", "zk_port": 4370, "zk_password": 0, "zk_timeout": 8}
+# File tự sinh lần đầu từ cấu hình hiện tại; IP/serial dò được sẽ ghi lại vào đây
+# để lần sau mở app tự kết nối, không phải cấu hình lại.
 _cfg_file = ROOT / "ios_config.json"
-if _cfg_file.exists():
+_cfg = read_ios_config()
+if not _cfg_file.exists():
     try:
-        _cfg = json.loads(_cfg_file.read_text(encoding="utf-8"))
-        for _key in ("zk_ip", "zk_port", "zk_password", "zk_timeout",
-                     "zk_force_udp", "zk_omit_ping"):
-            if _key in _cfg:
-                object.__setattr__(settings, _key, _cfg[_key])
-    except Exception as exc:  # noqa: BLE001
-        print(f"[ios] Không đọc được ios_config.json: {exc}")
+        _cfg_file.write_text(
+            json.dumps(
+                {
+                    "zk_ip": settings.zk_ip,
+                    "zk_port": settings.zk_port,
+                    "zk_password": settings.zk_password,
+                    "zk_timeout": settings.zk_timeout,
+                    "zk_force_udp": settings.zk_force_udp,
+                    "zk_omit_ping": settings.zk_omit_ping,
+                    "zk_serial": "",
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    except OSError as exc:
+        print(f"[ios] Không tạo được ios_config.json: {exc}")
+for _key in ("zk_ip", "zk_port", "zk_password", "zk_timeout",
+             "zk_force_udp", "zk_omit_ping"):
+    if _key in _cfg:
+        object.__setattr__(settings, _key, _cfg[_key])
+_preferred_serial = str(_cfg.get("zk_serial") or "")
 object.__setattr__(settings, "auth_disabled", False)
 
 _loop = asyncio.new_event_loop()
@@ -257,6 +279,56 @@ def _start_loop() -> None:
 
     _loop_thread = threading.Thread(target=_runner, name="ios-event-loop", daemon=True)
     _loop_thread.start()
+
+
+def _auto_detect_loop() -> None:
+    """IP đã nhớ chết thì tự quét LAN tìm máy ZKTeco, kết nối và ghi nhớ lại."""
+    while True:
+        try:
+            device.status()
+            print(f"[ios] Đã kết nối máy ZKTeco tại {settings.zk_ip}")
+            return
+        except Exception as exc:  # noqa: BLE001
+            print(f"[ios] Chưa nối được {settings.zk_ip} ({exc}); đang dò lại trong LAN...")
+        try:
+            result = device.discover("")
+            candidate = choose_device_candidate(result["devices"], _preferred_serial)
+            if candidate:
+                serial = str(candidate.get("serial_number") or "")
+                previous = device.set_ip(str(candidate["ip"]))
+                try:
+                    persisted = persist_zk_ip(str(candidate["ip"]), serial or None)
+                except OSError:
+                    persisted = False
+                with db() as conn:
+                    audit(
+                        conn,
+                        "system",
+                        "auto_connect_device",
+                        "device",
+                        str(candidate["ip"]),
+                        {
+                            "previous_ip": previous,
+                            "serial_number": serial,
+                            "persisted": persisted,
+                            "source": "startup_scan",
+                        },
+                    )
+                print(
+                    f"[ios] Tự dò thấy máy ZKTeco tại {candidate['ip']} "
+                    f"(trước: {previous}); đã nhớ cho lần sau: {persisted}"
+                )
+                return
+            print("[ios] Chưa thấy máy ZKTeco nào trong LAN, 60 giây sau dò lại...")
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+        time.sleep(60)
+
+
+def _start_auto_detect() -> None:
+    threading.Thread(
+        target=_auto_detect_loop, name="zk-auto-detect", daemon=True
+    ).start()
 
 
 def _call(fn, /, *args, timeout: float = 120, **kwargs):
@@ -710,6 +782,14 @@ class Handler(BaseHTTPRequestHandler):
             if preset_match and method == "DELETE" and not preset_match.group(2):
                 self._read_body()
                 return self._send_result(_call(m.delete_time_preset, int(preset_match.group(1)), username=user))
+            if path == "/api/device/auto-connect" and method == "POST":
+                body = self._json_body()
+                cidr = str(body.get("cidr", ""))
+                ip = str(body.get("ip", ""))
+                if len(cidr) > 64 or len(ip) > 64:
+                    raise ApiError(422, "cidr/ip không hợp lệ")
+                data = m.AutoConnectInput(cidr=cidr, ip=ip)
+                return self._send_result(_call(m.auto_connect_device, data, timeout=600, username=user))
             if path == "/api/device/templates" and method == "GET":
                 return self._send_result(_call(m.list_fingerprint_templates, timeout=120, username=user))
             if path == "/api/device/discover" and method == "GET":
@@ -763,6 +843,7 @@ def _pyto_keepalive():
 def main() -> None:
     keepalive = _pyto_keepalive()
     _start_loop()
+    _start_auto_detect()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     url = f"http://{HOST}:{PORT}"
     print(f"[ios] Chấm Công đang chạy tại {url}")

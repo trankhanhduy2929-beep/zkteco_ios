@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.11
+
+- Tự dò IP máy ZKTeco trong LAN và tự kết nối (`POST /api/device/auto-connect`): chọn đúng máy theo serial đã nhớ khi có nhiều máy, lưu IP + serial vào `ios_config.json` để lần sau tự kết nối; bản chạy trên iPhone tự dò lại ngay khi khởi động nếu IP đã nhớ không còn đúng.
+- Giao diện Thiết bị có nút "Tự dò & kết nối ngay" và nút "Kết nối" trên từng dòng kết quả quét; nhãn IP trên giao diện tự cập nhật theo IP mới.
+- Chạy độc lập trên iPhone/iSH không còn lỗi thiếu dữ liệu múi giờ: thiếu `tzdata` thì dùng GMT+7 cố định, bootstrap tự cài gói `tzdata` khi thiếu.
+
 ## 2.0.10
 
 - Chặn cache trình duyệt cho file tĩnh `app.js`/`styles.css` để bản cập nhật giao diện không bị trộn HTML mới với JavaScript cũ, tránh cột mới hiển thị trống.

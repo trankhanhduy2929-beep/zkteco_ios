@@ -910,6 +910,58 @@ function openNetworkScan() {
   openModal('#network-scan-modal');
 }
 
+function renderScanResults(data) {
+  const devices = data.devices || data.candidates || [];
+  $('#network-scan-summary').textContent = data.cidr ? `Đã quét ${data.scanned_hosts} IP trong ${data.cidr} · ${data.open_port_hosts} IP mở cổng 4370 · tìm thấy ${devices.length} máy ZKTeco` : `Tìm thấy ${devices.length} máy ZKTeco trong mạng LAN`;
+  $('#network-scan-table').innerHTML = devices.length ? devices.map(item => `<tr><td><strong class="scan-ip">${esc(item.ip)}</strong><small>${esc(fmtDateTime(item.time))}</small></td><td>${esc(item.platform || 'ZKTeco')}</td><td>${esc(item.serial_number || '—')}</td><td>${esc(item.mac || '—')}</td><td><button type="button" class="btn primary connect-ip" data-ip="${esc(item.ip)}">Kết nối</button> <button type="button" class="btn subtle copy-ip" data-ip="${esc(item.ip)}">Sao chép IP</button></td></tr>`).join('') : '<tr><td colspan="5"><div class="empty">Không tìm thấy máy ZKTeco trong dải mạng này.</div></td></tr>';
+  $('#network-scan-results').classList.remove('hidden');
+}
+
+function finishAutoConnect(data) {
+  const adopted = data.adopted;
+  if (!adopted) {
+    renderScanResults({devices: data.candidates || []});
+    toast('Tìm thấy nhiều máy ZKTeco, hãy bấm Kết nối ở đúng máy của mình', 'error');
+    return;
+  }
+  document.querySelectorAll('.device-ip-label').forEach(el => { el.textContent = adopted.ip; });
+  toast(`Đã kết nối máy ZKTeco tại ${adopted.ip}${adopted.persisted ? ' · đã nhớ cho lần sau' : ' · IP mới chỉ áp dụng lần chạy này'}`);
+  closeModals();
+  loadDashboard();
+  loadDevice(true);
+}
+
+async function connectDeviceIp(ip, button) {
+  setBusy(button, true, 'Đang kết nối…');
+  try {
+    const data = await api('/api/device/auto-connect', {method:'POST', body: JSON.stringify({ip})});
+    finishAutoConnect(data);
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function autoConnectDevice(button) {
+  setBusy(button, true, 'Đang dò trong LAN…');
+  try {
+    const cidr = $('#network-scan-cidr')?.value.trim() || '';
+    const data = await api('/api/device/auto-connect', {method:'POST', body: JSON.stringify(cidr ? {cidr} : {})});
+    if (data.adopted) {
+      finishAutoConnect(data);
+    } else {
+      openModal('#network-scan-modal');
+      renderScanResults({devices: data.candidates || []});
+      toast('Tìm thấy nhiều máy ZKTeco, hãy bấm Kết nối ở đúng máy của mình');
+    }
+  } catch (error) {
+    toast(error.message, 'error');
+  } finally {
+    setBusy(button, false);
+  }
+}
+
 async function scanNetwork(event) {
   event.preventDefault();
   const button = $('#network-scan-form button[type=submit]');
@@ -918,9 +970,7 @@ async function scanNetwork(event) {
   try {
     const query = cidr ? `?cidr=${encodeURIComponent(cidr)}` : '';
     const data = await api(`/api/device/discover${query}`);
-    $('#network-scan-summary').textContent = `Đã quét ${data.scanned_hosts} IP trong ${data.cidr} · ${data.open_port_hosts} IP mở cổng 4370 · tìm thấy ${data.devices.length} máy ZKTeco`;
-    $('#network-scan-table').innerHTML = data.devices.length ? data.devices.map(item => `<tr><td><strong class="scan-ip">${esc(item.ip)}</strong><small>${esc(fmtDateTime(item.time))}</small></td><td>${esc(item.platform || 'ZKTeco')}</td><td>${esc(item.serial_number || '—')}</td><td>${esc(item.mac || '—')}</td><td><button type="button" class="btn subtle copy-ip" data-ip="${esc(item.ip)}">Sao chép IP</button></td></tr>`).join('') : '<tr><td colspan="5"><div class="empty">Không tìm thấy máy ZKTeco trong dải mạng này.</div></td></tr>';
-    $('#network-scan-results').classList.remove('hidden');
+    renderScanResults(data);
   } catch (error) {
     toast(error.message, 'error');
   } finally {
@@ -939,7 +989,7 @@ async function copyIp(ip) {
   toast(`Đã sao chép IP ${ip}`);
 }
 
-const actionNames = {setup:'Khởi tạo',login:'Đăng nhập',logout:'Đăng xuất',sync:'Đồng bộ',create:'Thêm',update:'Chỉnh sửa',delete:'Xóa',correct:'Điều chỉnh giờ',manual_attendance:'Dữ liệu cục bộ cũ',device_pin_attendance:'Chấm PIN trên máy',device_pin_timeout:'Chờ PIN hết hạn',revert:'Hoàn tác',export:'Xuất dữ liệu',set_time:'Chỉnh giờ máy',create_time_preset:'Tạo preset giờ',update_time_preset:'Sửa preset giờ',apply_time_preset:'Áp dụng preset giờ',temporary_time_punch_detected:'Nhận lượt chấm giờ tạm',restore_temporary_time:'Khôi phục GMT+7',delete_time_preset:'Xóa preset giờ',test_voice:'Kiểm tra loa',discover_device:'Dò IP thiết bị',restart:'Khởi động lại'};
+const actionNames = {setup:'Khởi tạo',login:'Đăng nhập',logout:'Đăng xuất',sync:'Đồng bộ',create:'Thêm',update:'Chỉnh sửa',delete:'Xóa',correct:'Điều chỉnh giờ',manual_attendance:'Dữ liệu cục bộ cũ',device_pin_attendance:'Chấm PIN trên máy',device_pin_timeout:'Chờ PIN hết hạn',revert:'Hoàn tác',export:'Xuất dữ liệu',set_time:'Chỉnh giờ máy',create_time_preset:'Tạo preset giờ',update_time_preset:'Sửa preset giờ',apply_time_preset:'Áp dụng preset giờ',temporary_time_punch_detected:'Nhận lượt chấm giờ tạm',restore_temporary_time:'Khôi phục GMT+7',delete_time_preset:'Xóa preset giờ',test_voice:'Kiểm tra loa',discover_device:'Dò IP thiết bị',auto_connect_device:'Tự dò & kết nối',restart:'Khởi động lại'};
 async function loadAudit() {
   try {
     const data = await api('/api/audit?limit=100'); $('#audit-count').textContent = `${data.total} sự kiện được bảo vệ`;
@@ -1045,8 +1095,12 @@ function bindEvents() {
   $('#load-templates-btn').addEventListener('click', event => loadFingerprintTemplates(event.currentTarget));
   $('#refresh-templates-btn').addEventListener('click', event => loadFingerprintTemplates(event.currentTarget));
   $('#scan-network-btn').addEventListener('click', openNetworkScan);
+  $('#auto-connect-btn')?.addEventListener('click', event => autoConnectDevice(event.currentTarget));
+  $('#auto-connect-modal-btn')?.addEventListener('click', event => autoConnectDevice(event.currentTarget));
   $('#network-scan-form').addEventListener('submit', scanNetwork);
   $('#network-scan-table').addEventListener('click', event => {
+    const connectButton = event.target.closest('.connect-ip');
+    if (connectButton) { connectDeviceIp(connectButton.dataset.ip, connectButton); return; }
     const button = event.target.closest('.copy-ip');
     if (button) copyIp(button.dataset.ip);
   });

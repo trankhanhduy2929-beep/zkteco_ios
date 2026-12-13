@@ -23,6 +23,22 @@ def _validated_time(value: Any) -> datetime:
     return value
 
 
+def choose_device_candidate(
+    candidates: list[dict[str, Any]], preferred_serial: str = ""
+) -> dict[str, Any] | None:
+    """Chọn ứng viên khi có nhiều máy: ưu tiên serial đã nhớ, chỉ tự chọn khi duy nhất."""
+    if not candidates:
+        return None
+    if preferred_serial:
+        matches = [
+            item for item in candidates
+            if str(item.get("serial_number") or "") == str(preferred_serial)
+        ]
+        if len(matches) == 1:
+            return matches[0]
+    return candidates[0] if len(candidates) == 1 else None
+
+
 class ZKDevice:
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -137,6 +153,59 @@ class ZKDevice:
             "time": current_time.isoformat(sep=" ", timespec="seconds"),
             **metadata,
         }
+
+    def probe(self, ip: str) -> dict[str, Any]:
+        """Đọc thông tin thiết bị tại một IP mà không đổi cấu hình đang dùng."""
+        target = str(ip).strip()
+        if not target:
+            raise DeviceError("Chưa có địa chỉ IP để kiểm tra")
+        with self._lock:
+            conn = None
+            try:
+                conn = self._zk_client(
+                    ip=target, timeout=min(settings.zk_timeout, 5), omit_ping=True
+                ).connect()
+                return {
+                    "ip": target,
+                    "port": settings.zk_port,
+                    "firmware": conn.get_firmware_version(),
+                    "platform": conn.get_platform(),
+                    "device_name": conn.get_device_name(),
+                    "serial_number": conn.get_serialnumber(),
+                    "mac": conn.get_mac(),
+                    "time": conn.get_time().isoformat(sep=" ", timespec="seconds"),
+                }
+            except DeviceError:
+                raise
+            except Exception as exc:
+                raise DeviceError(
+                    f"Không đọc được máy ZKTeco tại {target}: {exc}"
+                ) from exc
+            finally:
+                if conn is not None:
+                    try:
+                        conn.disconnect()
+                    except Exception:
+                        pass
+
+    def set_ip(self, ip: str) -> str:
+        """Đổi IP máy chấm công đang dùng, xoá cache cũ; trả IP trước đó."""
+        target = str(ip).strip()
+        if not target:
+            raise DeviceError("Chưa có địa chỉ IP để kết nối")
+        previous = settings.zk_ip
+        if target == previous:
+            return previous
+        object.__setattr__(settings, "zk_ip", target)
+        with self._cache_lock:
+            self._metadata_cache = {}
+            self._metadata_cached_at = 0.0
+            self._time_cache = None
+            self._time_cached_at = 0.0
+        with self._live_state_lock:
+            self._live_online = False
+            self._live_error = "Đang kết nối lại theo IP mới"
+        return previous
 
     def get_time(self, max_age_seconds: float = 0.75) -> datetime:
         cached = self._cached_time(max_age_seconds)
