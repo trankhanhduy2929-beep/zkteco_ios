@@ -89,7 +89,7 @@ Trong mục **Thiết bị**, chọn **Xem mẫu vân tay** để gọi `get_tem
 
 Trong mục **Thiết bị**, chọn **Quét tìm thiết bị**. Để trống CIDR để quét mạng `/24` dựa trên IP ZKTeco đang cấu hình, hoặc nhập rõ dải như `192.168.1.0/24`. Phạm vi lớn nhất được phép là `/22` tương đương tối đa 1024 địa chỉ.
 
-Add-on kiểm tra cổng 4370 song song, sau đó chỉ hiển thị thiết bị đọc được thông tin ZKTeco như serial, platform, firmware và MAC. Bấm **Tự dò & kết nối ngay** để app tự chọn máy (đúng một máy, hoặc đúng serial đã nhớ khi có nhiều máy), đổi sang IP mới và kết nối ngay. Khi chạy độc lập trên iPhone, IP + serial được ghi vào `ios_config.json` nên lần sau mở app sẽ tự kết nối lại; nếu IP đó không còn đúng, app tự quét tìm lại. Khi chạy dạng Add-on Home Assistant, IP mới áp dụng trong lần chạy này — muốn giữ lâu dài hãy cập nhật `zk_ip` trong cấu hình Add-on. Nút **Quét tìm thiết bị** vẫn dùng để xem danh sách máy và bấm **Kết nối** ở từng máy.
+Add-on kiểm tra cổng 4370 song song, sau đó chỉ hiển thị thiết bị đọc được thông tin ZKTeco như serial, platform, firmware và MAC. Bấm **Kết nối** ở máy đúng để app đổi sang IP đó; khi chạy độc lập trên iPhone, IP + serial được ghi vào `ios_config.json` nên lần sau mở app tự kết nối lại, không phải cấu hình tay. Nếu quét không ra (ví dụ iSH bị chặn mạng nội bộ), nhập thẳng IP máy chấm công vào ô **IP trực tiếp** trong hộp thoại quét rồi bấm **Kết nối IP này**. Khi chạy dạng Add-on Home Assistant, IP mới chỉ áp dụng trong lần chạy này — muốn giữ lâu dài hãy cập nhật `zk_ip` trong cấu hình Add-on.
 
 ## Cài dưới dạng Local App/Add-on
 

@@ -961,25 +961,6 @@ async function manualConnectDevice(button) {
   }
 }
 
-async function autoConnectDevice(button) {
-  setBusy(button, true, 'Đang dò trong LAN…');
-  try {
-    const cidr = $('#network-scan-cidr')?.value.trim() || '';
-    const data = await api('/api/device/auto-connect', {method:'POST', body: JSON.stringify(cidr ? {cidr} : {})});
-    if (data.adopted) {
-      finishAutoConnect(data);
-    } else {
-      openModal('#network-scan-modal');
-      renderScanResults({devices: data.candidates || []});
-      toast('Tìm thấy nhiều máy ZKTeco, hãy bấm Kết nối ở đúng máy của mình');
-    }
-  } catch (error) {
-    toast(error.message, 'error');
-  } finally {
-    setBusy(button, false);
-  }
-}
-
 async function scanNetwork(event) {
   event.preventDefault();
   const button = $('#network-scan-form button[type=submit]');
@@ -1113,8 +1094,6 @@ function bindEvents() {
   $('#load-templates-btn').addEventListener('click', event => loadFingerprintTemplates(event.currentTarget));
   $('#refresh-templates-btn').addEventListener('click', event => loadFingerprintTemplates(event.currentTarget));
   $('#scan-network-btn').addEventListener('click', openNetworkScan);
-  $('#auto-connect-btn')?.addEventListener('click', event => autoConnectDevice(event.currentTarget));
-  $('#auto-connect-modal-btn')?.addEventListener('click', event => autoConnectDevice(event.currentTarget));
   $('#manual-connect-btn')?.addEventListener('click', event => manualConnectDevice(event.currentTarget));
   $('#network-scan-form').addEventListener('submit', scanNetwork);
   $('#network-scan-table').addEventListener('click', event => {

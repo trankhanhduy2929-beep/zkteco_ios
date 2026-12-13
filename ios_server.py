@@ -229,8 +229,7 @@ else:
 import app.main as main_module  # noqa: E402
 from app import auth as auth_module  # noqa: E402
 from app.config import ROOT_DIR, persist_zk_ip, read_ios_config, settings  # noqa: E402
-from app.database import audit, db  # noqa: E402
-from app.device import DeviceError, choose_device_candidate, device  # noqa: E402
+from app.device import DeviceError, device  # noqa: E402
 
 # Cấu hình máy ZKTeco trên iPhone: file ios_config.json cạnh ios_server.py,
 # ví dụ {"zk_ip": "192.168.1.100", "zk_port": 4370, "zk_password": 0, "zk_timeout": 8}
@@ -263,7 +262,6 @@ for _key in ("zk_ip", "zk_port", "zk_password", "zk_timeout",
              "zk_force_udp", "zk_omit_ping"):
     if _key in _cfg:
         object.__setattr__(settings, _key, _cfg[_key])
-_preferred_serial = str(_cfg.get("zk_serial") or "")
 # Bản chạy trong iPhone mặc định bỏ qua tạo tài khoản/đăng nhập ("bấm là vô luôn")
 # khi file ios_config không đặt "skip_auth": false. Chỉ nên dùng trên iPhone cá
 # nhân truy cập localhost; muốn bật lại đăng nhập hãy đặt skip_auth=false.
@@ -333,71 +331,28 @@ def _try_known_ips() -> bool:
 
 
 def _auto_detect_loop() -> None:
-    """IP đã nhớ chết thì tự quét LAN tìm máy ZKTeco, kết nối và ghi nhớ lại."""
-    while True:
-        try:
-            device.status()
-            print(f"[ios] Đã kết nối máy ZKTeco tại {settings.zk_ip}")
+    """Khi mở app: thử IP đang cấu hình, rồi các IP từng kết nối được.
+
+    Không tự quét cả dải LAN nữa — trên iSH việc quét dễ bị mạng chặn và gây
+    nhiễu log. Khi IP máy chấm công đổi, người dùng dùng nút
+    "Quét tìm thiết bị" trong mục Thiết bị (hoặc nhập IP trực tiếp).
+    """
+    try:
+        device.status()
+        print(f"[ios] Đã kết nối máy ZKTeco tại {settings.zk_ip}")
+        return
+    except Exception as exc:  # noqa: BLE001
+        print(f"[ios] Chưa nối được {settings.zk_ip} ({exc})")
+    try:
+        if _try_known_ips():
             return
-        except Exception as exc:  # noqa: BLE001
-            print(f"[ios] Chưa nối được {settings.zk_ip} ({exc}); đang dò lại trong LAN...")
-        try:
-            if _try_known_ips():
-                return
-            result = device.discover("")
-            candidate = choose_device_candidate(result["devices"], _preferred_serial)
-            if candidate:
-                serial = str(candidate.get("serial_number") or "")
-                previous = device.set_ip(str(candidate["ip"]))
-                try:
-                    persisted = persist_zk_ip(str(candidate["ip"]), serial or None)
-                except OSError:
-                    persisted = False
-                with db() as conn:
-                    audit(
-                        conn,
-                        "system",
-                        "auto_connect_device",
-                        "device",
-                        str(candidate["ip"]),
-                        {
-                            "previous_ip": previous,
-                            "serial_number": serial,
-                            "persisted": persisted,
-                            "source": "startup_scan",
-                        },
-                    )
-                print(
-                    f"[ios] Tự dò thấy máy ZKTeco tại {candidate['ip']} "
-                    f"(trước: {previous}); đã nhớ cho lần sau: {persisted}"
-                )
-                return
-            print(
-                f"[ios] Đã quét {result['scanned_hosts']} IP trong {result['cidr']} "
-                f"({result.get('elapsed_seconds', '?')} giây), "
-                f"{result['open_port_hosts']} IP mở cổng 4370, "
-                f"thấy {len(result['devices'])} máy ZKTeco"
-                + (
-                    f"; lỗi socket mẫu: {result['first_probe_error']}"
-                    if result.get("first_probe_error") and not result["open_port_hosts"]
-                    else ""
-                )
-            )
-            if result["devices"]:
-                print(
-                    "[ios] IPs tìm thấy: "
-                    + ", ".join(str(item["ip"]) for item in result["devices"])
-                    + " — mở giao diện web, bấm Kết nối ở đúng máy; "
-                    "app sẽ nhớ serial cho lần sau."
-                )
-            elif result.get("hint"):
-                print(f"[ios] Gợi ý: {result['hint']}")
-            if result.get("local_ip"):
-                print(f"[ios] IP của iPhone/iSH trong mạng: {result['local_ip']}")
-            print("[ios] 60 giây sau dò lại...")
-        except Exception:  # noqa: BLE001
-            traceback.print_exc()
-        time.sleep(60)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+    print(
+        "[ios] Chưa tự kết nối được máy chấm công. Mở giao diện web → Thiết bị → "
+        "Quét tìm thiết bị (hoặc nhập IP trực tiếp) rồi bấm Kết nối; "
+        "app sẽ nhớ IP đó cho lần sau."
+    )
 
 
 def _suspension_watchdog() -> None:

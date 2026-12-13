@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.18
+
+- Bỏ hai nút "Tự dò & kết nối ngay" (trang Thiết bị và hộp thoại quét) vì không dùng được trên iSH; giữ **Quét tìm thiết bị** kèm nút **Kết nối** từng máy và ô **IP trực tiếp**.
+- Bản chạy trên iPhone khi khởi động chỉ thử IP đang cấu hình và các IP từng kết nối được, không tự quét cả dải LAN nữa (tránh log nhiễu trên iSH); khi IP đổi, dùng nút quét hoặc nhập IP trực tiếp.
+
 ## 2.0.17
 
 - Bootstrap cài tự chạy khi mở iSH (`/etc/profile.d/chamcong.sh`, có dự phòng `~/.profile`): mở iSH là server tự lên nền, không phải dán lệnh lại; tắt bằng `export CHAMCONG_DISABLE=1`.
