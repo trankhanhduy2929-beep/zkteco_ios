@@ -48,6 +48,8 @@ class ZKDevice:
         self._metadata_cached_at = 0.0
         self._time_cache: datetime | None = None
         self._time_cached_at = 0.0
+        self._cmd_conn: Any = None
+        self._cmd_conn_at = 0.0
         self._live_connection = None
         self._live_online = False
         self._live_error = "Chưa khởi động"
@@ -70,22 +72,42 @@ class ZKDevice:
             ommit_ping=settings.zk_omit_ping if omit_ping is None else omit_ping,
         )
 
+    # Dùng lại một kết nối đã mở cho các lệnh liên tiếp: mỗi lần nối mới tới
+    # máy chấm công đều tốn một vòng ping hệ thống + bắt tay, trên iSH/iOS
+    # chờ tới vài giây. Kết nối quá lâu không dùng sẽ được tạo lại.
+    _COMMAND_CONN_IDLE_SECONDS = 120
+
+    def _drop_command_connection_locked(self) -> None:
+        conn = self._cmd_conn
+        self._cmd_conn = None
+        self._cmd_conn_at = 0.0
+        if conn is not None:
+            try:
+                conn.disconnect()
+            except Exception:
+                pass
+
     @contextmanager
     def connection(self) -> Iterator[Any]:
         with self._lock:
-            zk = self._zk_client()
-            conn = None
+            if (
+                self._cmd_conn is not None
+                and monotonic() - self._cmd_conn_at > self._COMMAND_CONN_IDLE_SECONDS
+            ):
+                self._drop_command_connection_locked()
+            if self._cmd_conn is None:
+                try:
+                    self._cmd_conn = self._zk_client().connect()
+                except Exception as exc:
+                    raise DeviceError(f"Không thể thao tác với máy chấm công: {exc}") from exc
+                self._cmd_conn_at = monotonic()
+            conn = self._cmd_conn
             try:
-                conn = zk.connect()
                 yield conn
             except Exception as exc:
+                self._drop_command_connection_locked()
                 raise DeviceError(f"Không thể thao tác với máy chấm công: {exc}") from exc
-            finally:
-                if conn:
-                    try:
-                        conn.disconnect()
-                    except Exception:
-                        pass
+            self._cmd_conn_at = monotonic()
 
     def _cached_time(self, max_age_seconds: float) -> datetime | None:
         with self._cache_lock:
@@ -193,19 +215,21 @@ class ZKDevice:
         target = str(ip).strip()
         if not target:
             raise DeviceError("Chưa có địa chỉ IP để kết nối")
-        previous = settings.zk_ip
-        if target == previous:
+        with self._lock:
+            previous = settings.zk_ip
+            if target == previous:
+                return previous
+            object.__setattr__(settings, "zk_ip", target)
+            self._drop_command_connection_locked()
+            with self._cache_lock:
+                self._metadata_cache = {}
+                self._metadata_cached_at = 0.0
+                self._time_cache = None
+                self._time_cached_at = 0.0
+            with self._live_state_lock:
+                self._live_online = False
+                self._live_error = "Đang kết nối lại theo IP mới"
             return previous
-        object.__setattr__(settings, "zk_ip", target)
-        with self._cache_lock:
-            self._metadata_cache = {}
-            self._metadata_cached_at = 0.0
-            self._time_cache = None
-            self._time_cached_at = 0.0
-        with self._live_state_lock:
-            self._live_online = False
-            self._live_error = "Đang kết nối lại theo IP mới"
-        return previous
 
     def get_time(self, max_age_seconds: float = 5) -> datetime:
         cached = self._cached_time(max_age_seconds)
@@ -388,6 +412,8 @@ class ZKDevice:
     def restart(self) -> None:
         with self.connection() as conn:
             conn.restart()
+        with self._lock:
+            self._drop_command_connection_locked()
         with self._cache_lock:
             self._metadata_cache = {}
             self._metadata_cached_at = 0.0

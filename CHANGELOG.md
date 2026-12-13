@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.14
+
+- Sửa lỗi khoá của phiên giờ tạm gắn nhầm event-loop trên Python 3.9 (iSH) gây `RuntimeError: attached to a different loop` và treo các thao tác đặt giờ khi có tranh chấp; khoá giờ gắn với loop đang chạy.
+- Tăng tốc thao tác với máy chấm công: dùng lại một kết nối đã mở cho các lệnh liên tiếp thay vì nối mới (kèm ping hệ thống + bắt tay) ở mỗi lệnh, tự nối lại khi lỗi hoặc quá 120 giây không dùng; trên iOS bỏ bước ping lúc kết nối và chờ phản hồi tối đa 4 giây.
+
 ## 2.0.13
 
 - Sửa lỗi long-poll trả 500 trên Python 3.9 (iSH): hết thời gian chờ, `asyncio.wait_for` ném `asyncio.TimeoutError` thay vì `TimeoutError` nên trước đây lọt thành lỗi máy chủ.

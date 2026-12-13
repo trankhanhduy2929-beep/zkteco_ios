@@ -132,9 +132,20 @@ def _normalize_device_time(value: datetime) -> datetime:
 
 class TemporaryTimeManager:
     def __init__(self) -> None:
-        self._lock = asyncio.Lock()
+        self._lock: asyncio.Lock | None = None
+        self._lock_loop: asyncio.AbstractEventLoop | None = None
         self._session: dict[str, Any] | None = None
         self._task: asyncio.Task[None] | None = None
+
+    def _get_lock(self) -> asyncio.Lock:
+        # Gắn khoá với event-loop đang chạy. Tạo khoá lúc import (chưa có loop)
+        # sẽ gắn nhầm loop của luồng chính trên Python 3.9 (iSH) và văng lỗi
+        # "attached to a different loop" ngay khi có tranh chấp khoá.
+        loop = asyncio.get_running_loop()
+        if self._lock is None or self._lock_loop is not loop:
+            self._lock = asyncio.Lock()
+            self._lock_loop = loop
+        return self._lock
 
     @staticmethod
     def _utc_now() -> datetime:
@@ -235,7 +246,7 @@ class TemporaryTimeManager:
             )
 
     async def resume(self) -> None:
-        async with self._lock:
+        async with self._get_lock():
             session = self._load_persisted()
             if not session:
                 return
@@ -243,7 +254,7 @@ class TemporaryTimeManager:
             self._schedule_locked()
 
     async def status(self) -> dict[str, Any]:
-        async with self._lock:
+        async with self._get_lock():
             return self._public()
 
     async def start(
@@ -258,7 +269,7 @@ class TemporaryTimeManager:
         post_punch_delay_seconds: int,
         actor: str,
     ) -> dict[str, Any]:
-        async with self._lock:
+        async with self._get_lock():
             previous_session = dict(self._session) if self._session else None
             previous_task = self._task
             session = {
@@ -301,7 +312,7 @@ class TemporaryTimeManager:
             return self._public(session)
 
     async def set_permanent(self, value: datetime) -> bool:
-        async with self._lock:
+        async with self._get_lock():
             await asyncio.to_thread(device.set_time, value)
             cancelled_temporary = self._session is not None
             self._cancel_task_locked()
@@ -312,7 +323,7 @@ class TemporaryTimeManager:
     async def restore_now(
         self, actor: str, reason: str, *, only_if_active: bool = False
     ) -> dict[str, Any]:
-        async with self._lock:
+        async with self._get_lock():
             session = dict(self._session) if self._session else None
             if only_if_active and not session:
                 return {"active": False}
@@ -343,7 +354,7 @@ class TemporaryTimeManager:
             }
 
     async def notify_punch(self, user_id: str, punch_time: datetime) -> None:
-        async with self._lock:
+        async with self._get_lock():
             if not self._session or not self._session.get("restore_on_punch"):
                 return
             if self._session.get("punch_detected_at"):
@@ -384,7 +395,7 @@ class TemporaryTimeManager:
         current_task = asyncio.current_task()
         try:
             while True:
-                async with self._lock:
+                async with self._get_lock():
                     if not self._session or self._session.get("id") != session_id:
                         return
                     try:
@@ -400,7 +411,7 @@ class TemporaryTimeManager:
                 if delay:
                     await asyncio.sleep(delay)
 
-                async with self._lock:
+                async with self._get_lock():
                     if not self._session or self._session.get("id") != session_id:
                         return
                     session = dict(self._session)

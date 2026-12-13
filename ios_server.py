@@ -263,6 +263,19 @@ for _key in ("zk_ip", "zk_port", "zk_password", "zk_timeout",
     if _key in _cfg:
         object.__setattr__(settings, _key, _cfg[_key])
 _preferred_serial = str(_cfg.get("zk_serial") or "")
+# Mỗi lần nối mới, pyzk chạy lệnh ping hệ thống chờ tới 5 giây (trên iSH còn chậm
+# hơn do giả lập) rồi mới bắt tay — bỏ qua trên iOS, bước bắt tay ngay sau đã
+# xác minh thiết bị. Đồng thời chờ phản hồi tối đa 4 giây là dư cho mạng LAN.
+if not settings.zk_omit_ping:
+    print("[ios] Bật zk_omit_ping (bỏ bước ping lúc kết nối máy chấm công)")
+object.__setattr__(settings, "zk_omit_ping", True)
+try:
+    _timeout_value = int(settings.zk_timeout)
+except (TypeError, ValueError):
+    _timeout_value = 8
+if _timeout_value > 4:
+    print(f"[ios] Giảm zk_timeout {settings.zk_timeout}s -> 4s cho mạng LAN")
+    object.__setattr__(settings, "zk_timeout", 4)
 object.__setattr__(settings, "auth_disabled", False)
 
 _loop = asyncio.new_event_loop()
