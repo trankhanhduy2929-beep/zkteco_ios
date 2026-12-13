@@ -55,7 +55,11 @@ if [ -e /dev/location ]; then
   cat /dev/location >/dev/null 2>&1 &
 fi
 cd "$DIR" || exit 0
-nohup "$PY" ios_server.py >>"$LOG_FILE" 2>&1 &
+if command -v nohup >/dev/null 2>&1; then
+  nohup "$PY" ios_server.py >>"$LOG_FILE" 2>&1 &
+else
+  ( "$PY" ios_server.py >>"$LOG_FILE" 2>&1 & )
+fi
 echo "[chamcong] Da chay nen tai http://127.0.0.1:8765 (log: $LOG_FILE)"
 START_EOF
 chmod +x "$START_SCRIPT" 2>/dev/null || true
@@ -71,18 +75,20 @@ fi
 PROFILE_EOF
   installed_autostart=1
 fi
-if [ "$installed_autostart" = "0" ] && [ -n "${HOME:-}" ] && [ -w "${HOME}" ]; then
+if [ "$installed_autostart" = "0" ] && [ -n "${HOME:-}" ]; then
   PROFILE_FILE="${HOME}/.profile"
-  if ! grep -q "chamcong-start.sh" "$PROFILE_FILE" 2>/dev/null; then
-    cat >> "$PROFILE_FILE" <<PROFILE_EOF
+  if grep -q "chamcong-start.sh" "$PROFILE_FILE" 2>/dev/null; then
+    installed_autostart=1
+  elif cat >> "$PROFILE_FILE" 2>/dev/null <<PROFILE_EOF
 
 # Chấm Công ZKTeco: tu khoi dong nen khi mo iSH (do bootstrap.sh tao)
 if [ -z "\$CHAMCONG_DISABLE" ] && [ -x "$START_SCRIPT" ]; then
   "$START_SCRIPT" >/dev/null 2>&1 || true
 fi
 PROFILE_EOF
+  then
+    installed_autostart=1
   fi
-  installed_autostart=1
 fi
 if [ "$installed_autostart" = "1" ]; then
   echo "[chamcong] Da bat tu chay khi mo iSH (tat bang: export CHAMCONG_DISABLE=1)"
