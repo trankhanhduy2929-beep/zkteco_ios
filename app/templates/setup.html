@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101c35">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Chấm Công">
+  <link rel="manifest" href="static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="static/icon-192.png">
+  <base href="{{ base_path }}">
+  <title>Thiết lập Chấm Công ZKTeco</title>
+  <link rel="stylesheet" href="static/styles.css?v=2.0.10">
+</head>
+<body class="auth-body">
+  <main class="auth-card">
+    <div class="brand-mark">C</div>
+    <p class="eyebrow">THIẾT LẬP BAN ĐẦU</p>
+    <h1>Tạo tài khoản quản trị</h1>
+    <p class="muted">Chỉ dùng khi chạy ứng dụng ngoài Home Assistant Ingress.</p>
+    {% if request.query_params.get('setup_error') %}<div class="alert error">Tên đăng nhập phải từ 3 ký tự, mật khẩu từ 8 ký tự và hai mật khẩu phải khớp.</div>{% endif %}
+    <form class="auth-form" method="post" action="setup">
+      <label>Tên đăng nhập<input name="username" minlength="3" maxlength="80" autocomplete="username" required></label>
+      <label>Mật khẩu<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <label>Nhập lại mật khẩu<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <button class="btn primary full" type="submit">Tạo tài khoản</button>
+    </form>
+    <p class="auth-foot"><span class="status-dot"></span>Dữ liệu được lưu cục bộ</p>
+  </main>
+</body>
+</html>

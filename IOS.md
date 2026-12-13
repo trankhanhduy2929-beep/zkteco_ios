@@ -1,0 +1,59 @@
+# Chạy Chấm Công ZKTeco ngay trên iPhone (không máy chủ)
+
+Mô hình: app Python chạy **trong iPhone** khi anh mở lên, giao diện mở bằng Safari
+tại `http://127.0.0.1:8765`. Không cần Home Assistant, không cần máy tính chạy nền,
+không cần Mac/Xcode, không cần tài khoản Apple Developer, không jailbreak.
+Anh dùng lúc cần mới mở — đúng giới hạn của iOS (iOS không cho app Python chạy nền 24/7).
+
+## Vì sao có file `ios_server.py`
+
+iOS chỉ cài được qua pip các gói Python thuần; FastAPI cần `pydantic-core` (Rust)
+nên cài không được trên iPhone. `ios_server.py` dùng **toàn thư viện chuẩn của Python**,
+tái sử dụng nguyên logic của `app/main.py` (đồng bộ, bảng công, đặt giờ, preset, xuất CSV,
+đăng nhập) nên kết quả giống hệt bản Home Assistant. Thư viện `pyzk` (thuần Python)
+đã đóng gói sẵn trong `vendor/zk/` — không phải cài thêm gì cả.
+
+## Cách cài (làm một lần)
+
+1. Cài **Pyto** từ App Store (bản miễn phí; cần iOS 15 trở lên).
+   - Pyto có module `background` giữ tiến trình sống khi anh chuyển sang Safari — đây là lý do chọn Pyto.
+   - a-Shell cũng chạy được `ios_server.py` nhưng không có cơ chế giữ tiến trình tương đương,
+     chuyển sang Safari sẽ bị iOS treo nên không khuyến nghị.
+2. Tải code về iPhone. Cách nhanh nhất: trong Terminal của Pyto chạy
+   `git clone https://github.com/trankhanhduy2929-beep/zkteco_ios.git`
+   rồi mở thư mục `zkteco_ios` vừa tải. Cách khác: chép zip/code vào thư mục của Pyto qua Files.
+3. Đổi tên `ios_config.example.json` thành `ios_config.json` và sửa `zk_ip` thành IP thật
+   của máy chấm công trong LAN công ty. Các số còn lại giữ nguyên.
+4. Trong Pyto, mở `ios_server.py` và bấm **Run**. Console hiện:
+   `Chấm Công đang chạy tại http://127.0.0.1:8765` — script tự mở Safari giúp anh
+   (nếu Pyto bật được BackgroundTask).
+5. Lần đầu, app hiện trang **Tạo tài khoản quản trị** như bản web bình thường.
+   Từ lần sau chỉ cần đăng nhập. Muốn có icon như app thật: trong Safari bấm
+   **Chia sẻ → Thêm vào Màn hình chính**.
+6. Cho phép Pyto truy cập mạng nội bộ khi iOS hỏi (hoặc bật sẵn tại
+   **Cài đặt → Quyền riêng tư → Mạng nội bộ → Pyto**). Thiếu quyền này app sẽ không
+   nối được máy chấm công.
+
+iPhone và máy ZKTeco phải cùng một WiFi/LAN. Dữ liệu (SQLite, tài khoản) nằm trong
+thư mục `data/` cạnh `ios_server.py`, không mất khi đóng/mở lại app.
+
+## Dùng hằng ngày
+
+- Mở Pyto → Run `ios_server.py` → dùng trong Safari như app web.
+- Bấm icon trên Màn hình chính để mở nhanh (icon vẫn trỏ về `127.0.0.1:8765`,
+  nên phải Run Pyto trước).
+- Muốn dừng: bấm Stop trong Pyto. Khi dừng bình thường, app cố gắng trả giờ máy
+  chấm công về GMT+7 nếu đang có phiên giờ tạm.
+
+## Giới hạn phải biết (đã kiểm chứng trên máy tính, chưa có iPhone thật để thử)
+
+- **Chỉ sống khi Pyto còn chạy.** BackgroundTask giúp Pyto không bị iOS treo khi
+  anh ở Safari, nhưng iOS vẫn có thể thu hồi tiến trình khi khóa máy lâu/nghe máy.
+  Bị dừng giữa chừng thì mở lại Pyto và Run tiếp — dữ liệu không mất.
+- **Theo dõi trực tiếp** chỉ hoạt động trong lúc Pyto còn sống. Bỏ lỡ lượt chấm nào,
+  mở app bấm **Đồng bộ** là lấy lại đầy đủ từ máy.
+- **Giờ tạm tự khôi phục** cần Pyto còn sống đúng thời điểm hẹn. Nếu app bị dừng
+  giữa phiên, mở lại app sẽ tự khôi phục giờ GMT+7 khi khởi động; vẫn nên kiểm tra
+  bằng nút **Đồng bộ GMT+7 ngay**.
+- Đây là bản chạy trên iPhone thật để dùng đúng lúc cần. Muốn chạy 24/7 không
+  phụ thuộc điện thoại, hãy quay lại bản Home Assistant Add-on trong `README.md`.

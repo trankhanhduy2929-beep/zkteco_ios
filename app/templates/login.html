@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101c35">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Chấm Công">
+  <link rel="manifest" href="static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="static/icon-192.png">
+  <base href="{{ base_path }}">
+  <title>Đăng nhập Chấm Công ZKTeco</title>
+  <link rel="stylesheet" href="static/styles.css?v=2.0.10">
+</head>
+<body class="auth-body">
+  <main class="auth-card">
+    <div class="brand-mark">C</div>
+    <p class="eyebrow">QUẢN TRỊ CỤC BỘ</p>
+    <h1>Đăng nhập</h1>
+    <p class="muted">Nhập tài khoản quản trị của ứng dụng.</p>
+    {% if request.query_params.get('login_error') == 'rate' %}<div class="alert error">Quá nhiều lần đăng nhập sai. Vui lòng thử lại sau ít phút.</div>{% elif request.query_params.get('login_error') %}<div class="alert error">Tên đăng nhập hoặc mật khẩu không đúng.</div>{% endif %}
+    <form class="auth-form" method="post" action="login">
+      <label>Tên đăng nhập<input name="username" maxlength="80" autocomplete="username" required></label>
+      <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary full" type="submit">Đăng nhập</button>
+    </form>
+    <p class="auth-foot"><span class="status-dot"></span>Kết nối nội bộ</p>
+  </main>
+</body>
+</html>

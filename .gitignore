@@ -1,0 +1,15 @@
+# Dữ liệu chạy thật trên thiết bị — không đưa lên GitHub
+data/
+*.db
+*.db-wal
+*.db-shm
+secret.key
+
+# Cấu hình riêng cho từng máy/iPhone (dùng ios_config.example.json làm mẫu)
+ios_config.json
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/

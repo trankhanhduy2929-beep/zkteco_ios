@@ -1,0 +1,8 @@
+{
+  "zk_ip": "192.168.1.100",
+  "zk_port": 4370,
+  "zk_password": 0,
+  "zk_timeout": 8,
+  "zk_force_udp": false,
+  "zk_omit_ping": false
+}
