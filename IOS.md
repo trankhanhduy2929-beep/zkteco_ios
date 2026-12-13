@@ -23,9 +23,12 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/trankhanhduy2929-beep/zkte
 
 Nó tự làm hết: cài `git`/`python3` nếu thiếu (iSH), tải code (hoặc cập nhật bản đã có)
 vào thư mục `zkteco_ios`, tạo `ios_config.json` từ mẫu, rồi chạy server.
-**Lần sau cứ mở Terminal, dán lại đúng dòng đó** — tự cập nhật code rồi chạy tiếp,
-không phải cài lại gì. Cần đổi IP máy chấm công thì sửa trường `zk_ip` trong
-`ios_config.json` (file tự tạo cạnh `ios_server.py`) rồi chạy lại dòng trên.
+**Từ lần thứ hai, chỉ cần mở iSH** — bootstrap cài sẵn `/etc/profile.d/chamcong.sh`
+(dự phòng `~/.profile`) để server tự chạy nền, không phải dán lệnh lại. Muốn tắt
+tự chạy: `export CHAMCONG_DISABLE=1`. Log server nằm ở `/tmp/chamcong.log`.
+
+Cần đổi IP máy chấm công thì dùng ô nhập IP trực tiếp trên giao diện web (app tự
+nhớ cho lần sau), hoặc sửa trường `zk_ip` trong `ios_config.json`.
 
 ## Icon ngoài màn hình — chạm là chạy (chỉ làm được với Pyto)
 
@@ -70,6 +73,13 @@ hoặc mở Pyto kiểm tra `ios_server.py` còn đang Run không (xem thêm m�
 
 iPhone và máy ZKTeco phải cùng một WiFi/LAN. Dữ liệu (SQLite, tài khoản) nằm trong
 thư mục `data/` cạnh `ios_server.py`, không mất khi đóng/mở lại app.
+
+Nếu dò IP báo quét 254 IP trong chưa tới 1 giây và mọi IP đều lỗi `errno 113`:
+iPhone đang không tới được dải đó (khác Wi-Fi, Wi-Fi khách chặn thiết bị, hoặc
+iSH bị chặn mạng nội bộ). Mở **Thiết bị → Quét tìm thiết bị**, xem gợi ý có kèm
+"IP hiện tại của máy chạy server" — nếu khác dải với máy chấm công thì nối iPhone
+vào đúng Wi-Fi; nếu cùng dải thì nhập thẳng IP máy chấm công vào ô bên dưới
+(lấy trên màn hình máy ở mục Communication/TCP IP), app sẽ nhớ IP đó cho lần sau.
 
 ## Dùng hằng ngày
 

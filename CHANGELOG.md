@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.17
+
+- Bootstrap cài tự chạy khi mở iSH (`/etc/profile.d/chamcong.sh`, có dự phòng `~/.profile`): mở iSH là server tự lên nền, không phải dán lệnh lại; tắt bằng `export CHAMCONG_DISABLE=1`.
+- Dò IP thông minh hơn: quét cả dải mạng thật của máy chạy server lẫn dải của IP đang cấu hình, giảm số luồng và thử lại một lượt (iSH hay trả `Network unreachable` khi bắn quá nhiều kết nối cùng lúc), thử lại các IP từng kết nối được trước khi bỏ cuộc, và trả gợi ý rõ nguyên nhân kèm IP hiện tại của iPhone khi không tìm thấy máy.
+
 ## 2.0.16
 
 - Bootstrap trên iSH tự bật mẹo giữ chạy nền bằng định vị (`cat /dev/location > /dev/null &` theo wiki iSH) để các thao tác từ Safari — đặt giờ, đồng bộ — chạy ngay khi iSH ở nền thay vì chờ mở lại iSH; console iOS báo mỗi khi tiến trình bị iOS đóng băng.
