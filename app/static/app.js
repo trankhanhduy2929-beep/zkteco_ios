@@ -912,7 +912,8 @@ function openNetworkScan() {
 
 function renderScanResults(data) {
   const devices = data.devices || data.candidates || [];
-  $('#network-scan-summary').textContent = data.cidr ? `Đã quét ${data.scanned_hosts} IP trong ${data.cidr} · ${data.open_port_hosts} IP mở cổng 4370 · tìm thấy ${devices.length} máy ZKTeco` : `Tìm thấy ${devices.length} máy ZKTeco trong mạng LAN`;
+  const scanned = data.cidr && data.scanned_hosts ? `Đã quét ${data.scanned_hosts} IP trong ${data.cidr} (${data.elapsed_seconds ?? '?'} giây) · ${data.open_port_hosts} IP mở cổng 4370 · tìm thấy ${devices.length} máy ZKTeco` : `Tìm thấy ${devices.length} máy ZKTeco trong mạng LAN`;
+  $('#network-scan-summary').textContent = data.hint && !devices.length ? `${scanned} — ${data.hint}` : scanned;
   $('#network-scan-table').innerHTML = devices.length ? devices.map(item => `<tr><td><strong class="scan-ip">${esc(item.ip)}</strong><small>${esc(fmtDateTime(item.time))}</small></td><td>${esc(item.platform || 'ZKTeco')}</td><td>${esc(item.serial_number || '—')}</td><td>${esc(item.mac || '—')}</td><td><button type="button" class="btn primary connect-ip" data-ip="${esc(item.ip)}">Kết nối</button> <button type="button" class="btn subtle copy-ip" data-ip="${esc(item.ip)}">Sao chép IP</button></td></tr>`).join('') : '<tr><td colspan="5"><div class="empty">Không tìm thấy máy ZKTeco trong dải mạng này.</div></td></tr>';
   $('#network-scan-results').classList.remove('hidden');
 }

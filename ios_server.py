@@ -306,6 +306,32 @@ def _start_loop() -> None:
     _loop_thread.start()
 
 
+def _try_known_ips() -> bool:
+    """Thử các IP từng kết nối được (lưu trong ios_config.json) trước khi quét LAN."""
+    known = read_ios_config().get("zk_known_ips")
+    if not isinstance(known, list):
+        return False
+    for known_ip in known:
+        if not isinstance(known_ip, str) or not known_ip.strip():
+            continue
+        target = known_ip.strip()
+        if target == settings.zk_ip:
+            continue
+        try:
+            candidate = device.probe(target)
+        except Exception:  # noqa: BLE001
+            continue
+        serial = str(candidate.get("serial_number") or "")
+        previous = device.set_ip(target)
+        try:
+            persist_zk_ip(target, serial or None)
+        except OSError:
+            pass
+        print(f"[ios] Kết nối được IP đã nhớ {target} (trước: {previous})")
+        return True
+    return False
+
+
 def _auto_detect_loop() -> None:
     """IP đã nhớ chết thì tự quét LAN tìm máy ZKTeco, kết nối và ghi nhớ lại."""
     while True:
@@ -316,6 +342,8 @@ def _auto_detect_loop() -> None:
         except Exception as exc:  # noqa: BLE001
             print(f"[ios] Chưa nối được {settings.zk_ip} ({exc}); đang dò lại trong LAN...")
         try:
+            if _try_known_ips():
+                return
             result = device.discover("")
             candidate = choose_device_candidate(result["devices"], _preferred_serial)
             if candidate:
@@ -362,6 +390,10 @@ def _auto_detect_loop() -> None:
                     + " — mở giao diện web, bấm Kết nối ở đúng máy; "
                     "app sẽ nhớ serial cho lần sau."
                 )
+            elif result.get("hint"):
+                print(f"[ios] Gợi ý: {result['hint']}")
+            if result.get("local_ip"):
+                print(f"[ios] IP của iPhone/iSH trong mạng: {result['local_ip']}")
             print("[ios] 60 giây sau dò lại...")
         except Exception:  # noqa: BLE001
             traceback.print_exc()

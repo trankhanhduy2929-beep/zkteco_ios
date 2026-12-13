@@ -7,7 +7,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timedelta
-from time import monotonic
+from time import monotonic, sleep
 from typing import Any
 
 from .config import settings
@@ -261,17 +261,55 @@ class ZKDevice:
                 for item in conn.get_templates()
             ]
 
-    def discover(self, cidr: str = "") -> dict[str, Any]:
-        try:
-            network = ipaddress.ip_network(cidr.strip() or f"{settings.zk_ip}/24", strict=False)
-        except ValueError as exc:
-            raise DeviceError("Dải mạng không hợp lệ; ví dụ 192.168.1.0/24") from exc
-        if network.version != 4:
-            raise DeviceError("Hiện chỉ hỗ trợ quét mạng IPv4")
-        if network.num_addresses > 1024:
-            raise DeviceError("Dải quét tối đa 1024 địa chỉ (/22); hãy thu hẹp CIDR")
+    @staticmethod
+    def local_ipv4() -> str:
+        """IP của máy đang chạy server (dùng UDP, không gửi gói tin nào ra ngoài)."""
+        for target in ("192.168.1.1", "10.255.255.255", "8.8.8.8"):
+            try:
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                    sock.settimeout(0.3)
+                    sock.connect((target, 9))
+                    value = sock.getsockname()[0]
+                if value and not value.startswith("127."):
+                    return str(value)
+            except OSError:
+                continue
+        return ""
 
-        hosts = [str(host) for host in network.hosts()]
+    def scan_networks(self, cidr: str = "") -> list[ipaddress.IPv4Network]:
+        """Các dải cần quét: dải chỉ định, hoặc dải của máy này + dải của IP đang cấu hình."""
+        if cidr.strip():
+            raw = [cidr.strip()]
+        else:
+            raw = []
+            local_ip = self.local_ipv4()
+            if local_ip:
+                raw.append(f"{local_ip}/24")
+            raw.append(f"{settings.zk_ip}/24")
+        networks: list[ipaddress.IPv4Network] = []
+        seen: set[str] = set()
+        for item in raw:
+            try:
+                network = ipaddress.ip_network(item, strict=False)
+            except ValueError as exc:
+                raise DeviceError("Dải mạng không hợp lệ; ví dụ 192.168.1.0/24") from exc
+            if network.version != 4:
+                raise DeviceError("Hiện chỉ hỗ trợ quét mạng IPv4")
+            key = str(network)
+            if key in seen:
+                continue
+            seen.add(key)
+            networks.append(network)
+        total = sum(len(list(network.hosts())) for network in networks)
+        if total > 1024:
+            raise DeviceError("Dải quét tối đa 1024 địa chỉ (/22); hãy thu hẹp CIDR")
+        return networks
+
+    def discover(self, cidr: str = "") -> dict[str, Any]:
+        networks = self.scan_networks(cidr)
+        hosts: list[str] = []
+        for network in networks:
+            hosts.extend(str(host) for host in network.hosts())
         started_at = monotonic()
         probe_errors: list[str] = []
 
@@ -293,8 +331,16 @@ class ZKDevice:
                     probe_errors.append(str(exc))
                 return None
 
-        with ThreadPoolExecutor(max_workers=min(64, max(1, len(hosts)))) as pool:
-            candidates = [ip for ip in pool.map(port_open, hosts) if ip]
+        # iSH trả lỗi "Network unreachable" rất nhanh khi bắn quá nhiều kết nối
+        # cùng lúc; giữ số luồng vừa phải và thử lại một lượt khi không thấy gì.
+        candidates: list[str] = []
+        for attempt in range(2):
+            probe_errors.clear()
+            with ThreadPoolExecutor(max_workers=min(24, max(1, len(hosts)))) as pool:
+                candidates = [ip for ip in pool.map(port_open, hosts) if ip]
+            if candidates or attempt == 1:
+                break
+            sleep(0.5)
 
         devices: list[dict[str, Any]] = []
         for ip in candidates:
@@ -319,13 +365,37 @@ class ZKDevice:
                         conn.disconnect()
                     except Exception:
                         pass
+        elapsed = round(monotonic() - started_at, 2)
+        local_ip = self.local_ipv4()
+        hint = ""
+        if not devices:
+            unreachable = bool(probe_errors) and probe_errors[0] in {
+                "errno 113", "errno 101", "errno 51"
+            }
+            if elapsed < 1.5 and len(hosts) > 8:
+                hint = (
+                    f"Toàn bộ {len(hosts)} IP bị từ chối ngay lập tức"
+                    + (f" (lỗi {probe_errors[0]})" if probe_errors else "")
+                    + f" — máy này không tới được dải {', '.join(str(n) for n in networks)}."
+                    + (f" IP hiện tại của máy chạy server: {local_ip}." if local_ip else "")
+                    + " Hãy kiểm tra iPhone và máy chấm công có cùng Wi-Fi/LAN không,"
+                    " hoặc nhập IP máy chấm công trực tiếp."
+                )
+            elif unreachable:
+                hint = (
+                    f"Mạng không tới được thiết bị ({probe_errors[0]}); "
+                    "kiểm tra Wi-Fi hiện tại của iPhone."
+                )
         return {
-            "cidr": str(network),
+            "cidr": ", ".join(str(network) for network in networks),
+            "networks": [str(network) for network in networks],
+            "local_ip": local_ip,
             "scanned_hosts": len(hosts),
             "open_port_hosts": len(candidates),
             "devices": devices,
-            "elapsed_seconds": round(monotonic() - started_at, 2),
+            "elapsed_seconds": elapsed,
             "first_probe_error": probe_errors[0] if probe_errors else "",
+            "hint": hint,
         }
 
     def live_status(self) -> dict[str, Any]:

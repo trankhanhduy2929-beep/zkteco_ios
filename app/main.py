@@ -1720,11 +1720,29 @@ async def auto_connect_device(
     result = await asyncio.to_thread(device.discover, data.cidr)
     candidates = list(result["devices"])
     if not candidates:
-        raise HTTPException(
-            404,
+        # Quét có thể bị mạng chặn (iSH trả ENETUNREACH cho cả dải); thử lại các
+        # IP từng kết nối được đã lưu trong ios_config.json trước khi bỏ cuộc.
+        known = read_ios_config().get("zk_known_ips")
+        if isinstance(known, list):
+            for known_ip in known:
+                if not isinstance(known_ip, str) or not known_ip.strip():
+                    continue
+                if known_ip == settings.zk_ip:
+                    continue
+                try:
+                    candidate = await asyncio.to_thread(device.probe, known_ip.strip())
+                except DeviceError:
+                    continue
+                adopted = await asyncio.to_thread(_adopt_device_ip, candidate, username)
+                return {"adopted": adopted, "candidates": [candidate], "scanned": result}
+    if not candidates:
+        message = (
             "Không tìm thấy máy ZKTeco nào trong mạng LAN. Kiểm tra máy đang bật "
-            "và nằm cùng mạng với thiết bị này, rồi thử lại.",
+            "và nằm cùng mạng với thiết bị này, rồi thử lại."
         )
+        if result.get("hint"):
+            message = f"{message} {result['hint']}"
+        raise HTTPException(404, message)
     chosen = choose_device_candidate(
         candidates, str(read_ios_config().get("zk_serial") or "")
     )

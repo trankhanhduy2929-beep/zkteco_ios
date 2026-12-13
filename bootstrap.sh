@@ -1,27 +1,36 @@
 #!/bin/sh
-# Cai dat + chay Chấm Công ZKTeco tren iPhone (iSH hoac Pyto) bang 1 dong lenh.
-# Dan lai dung dong nay moi lan mo app: tu dong cap nhat code roi chay tiep.
+# Cai dat + chay Chấm Công ZKTeco tren iPhone (iSH hoac Pyto).
+#
+# Dan lan dau:
+#   sh -c "$(curl -fsSL https://raw.githubusercontent.com/trankhanhduy2929-beep/zkteco_ios/main/bootstrap.sh 2>/dev/null || wget -qO- https://raw.githubusercontent.com/trankhanhduy2929-beep/zkteco_ios/main/bootstrap.sh)"
+#
+# Tu lan sau chi can mo iSH la server tu chay nen (xem /etc/profile.d/chamcong.sh
+# duoc cai ben duoi), khong phai dan lenh lai.
 set -e
 
 REPO="https://github.com/trankhanhduy2929-beep/zkteco_ios.git"
 DIR="${CHAMCONG_DIR:-${HOME:-.}/zkteco_ios}"
 PY="${PYTHON_BIN:-python3}"
+START_SCRIPT="${HOME:-.}/chamcong-start.sh"
+LOG_FILE="${TMPDIR:-/tmp}/chamcong.log"
 
-# iSH chay server nghe tren moi dia chi de Safari thay duoc
-if command -v apk >/dev/null 2>&1; then
-  IOS_HOST="${IOS_HOST:-0.0.0.0}"
-  export IOS_HOST
+# iSH: giu tien trinh chay nen khi chuyen sang Safari bang meo dinh vi cua iOS
+# qua /dev/location (theo wiki iSH). Khong co lenh nay, iOS dong bang iSH o nen
+# nen cac thao tac tu Safari (dat gio...) nam cho toi khi mo lai iSH.
+if [ -e /dev/location ]; then
+  cat /dev/location >/dev/null 2>&1 &
 fi
 
 echo "[chamcong] Kiem tra cong cu (git, python3)..."
 command -v git >/dev/null 2>&1 || apk add --no-cache git || true
 command -v "$PY" >/dev/null 2>&1 || apk add --no-cache python3 || true
-"$PY" -c "from zoneinfo import ZoneInfo; ZoneInfo('Asia/Ho_Chi_Minh')" >/dev/null 2>&1 || apk add --no-cache tzdata || true
-"$PY" -c "from zoneinfo import ZoneInfo; ZoneInfo('Asia/Ho_Chi_Minh')" >/dev/null 2>&1 || "$PY" -m pip install -q tzdata || true
 
 if [ -d "$DIR/.git" ]; then
   echo "[chamcong] Da co code, dang cap nhat..."
-  git -C "$DIR" pull --ff-only || true
+  git -C "$DIR" pull --ff-only 2>/dev/null \
+    || { git -C "$DIR" fetch --depth 1 origin main 2>/dev/null \
+         && git -C "$DIR" reset --hard origin/main 2>/dev/null; } \
+    || true
 elif [ -f "$DIR/ios_server.py" ]; then
   echo "[chamcong] Da co code tai $DIR"
 else
@@ -31,12 +40,59 @@ fi
 
 cd "$DIR"
 [ -f ios_config.json ] || cp ios_config.example.json ios_config.json
-# iSH: giữ tiến trình chạy nền khi chuyển sang Safari bằng mẹo định vị của iOS
-# qua /dev/location (theo wiki iSH). Không có lệnh này, iOS đóng băng iSH ở nền
-# nên các thao tác từ Safari (đặt giờ...) nằm chờ tới khi mở lại iSH.
+
+# Script chay nen: chi khoi dong khi server chua chay (kiem tra /api/health)
+cat > "$START_SCRIPT" <<START_EOF
+#!/bin/sh
+# Tu dong tao boi bootstrap.sh - khoi dong Chấm Công ở chế độ nền
+if wget -q -O /dev/null http://127.0.0.1:8765/api/health 2>/dev/null; then
+  exit 0
+fi
+if curl -fs -o /dev/null http://127.0.0.1:8765/api/health 2>/dev/null; then
+  exit 0
+fi
 if [ -e /dev/location ]; then
   cat /dev/location >/dev/null 2>&1 &
-  echo "[chamcong] Da bat giu chay nen iSH (dinh vi) - chuyen sang Safari van chay"
 fi
+cd "$DIR" || exit 0
+nohup "$PY" ios_server.py >>"$LOG_FILE" 2>&1 &
+echo "[chamcong] Da chay nen tai http://127.0.0.1:8765 (log: $LOG_FILE)"
+START_EOF
+chmod +x "$START_SCRIPT" 2>/dev/null || true
+
+# Tu chay moi khi mo iSH: uu tien /etc/profile.d, khong ghi duoc thi dung ~/.profile
+installed_autostart=0
+if [ -d /etc/profile.d ] && [ -w /etc/profile.d ]; then
+  cat > /etc/profile.d/chamcong.sh <<PROFILE_EOF
+# Chấm Công ZKTeco: tu khoi dong nen khi mo iSH (do bootstrap.sh tao)
+if [ -z "\$CHAMCONG_DISABLE" ] && [ -x "$START_SCRIPT" ]; then
+  "$START_SCRIPT" >/dev/null 2>&1 || true
+fi
+PROFILE_EOF
+  installed_autostart=1
+fi
+if [ "$installed_autostart" = "0" ] && [ -n "${HOME:-}" ] && [ -w "${HOME}" ]; then
+  PROFILE_FILE="${HOME}/.profile"
+  if ! grep -q "chamcong-start.sh" "$PROFILE_FILE" 2>/dev/null; then
+    cat >> "$PROFILE_FILE" <<PROFILE_EOF
+
+# Chấm Công ZKTeco: tu khoi dong nen khi mo iSH (do bootstrap.sh tao)
+if [ -z "\$CHAMCONG_DISABLE" ] && [ -x "$START_SCRIPT" ]; then
+  "$START_SCRIPT" >/dev/null 2>&1 || true
+fi
+PROFILE_EOF
+  fi
+  installed_autostart=1
+fi
+if [ "$installed_autostart" = "1" ]; then
+  echo "[chamcong] Da bat tu chay khi mo iSH (tat bang: export CHAMCONG_DISABLE=1)"
+fi
+
+if [ "${CHAMCONG_BG:-0}" = "1" ]; then
+  "$START_SCRIPT"
+  exit 0
+fi
+
 echo "[chamcong] Mo Safari vao http://127.0.0.1:8765 (IP may cham cong nam trong ios_config.json)"
+echo "[chamcong] Lan sau chi can mo iSH la server tu chay; dung CHAMCONG_DISABLE=1 de tat."
 exec "$PY" ios_server.py

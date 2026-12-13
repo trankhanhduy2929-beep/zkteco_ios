@@ -92,6 +92,12 @@ def persist_zk_ip(ip: str, serial: str | None = None) -> bool:
     data["zk_ip"] = ip
     if serial:
         data["zk_serial"] = serial
+    known = data.get("zk_known_ips")
+    if not isinstance(known, list):
+        known = []
+    data["zk_known_ips"] = (
+        [ip] + [item for item in known if isinstance(item, str) and item.strip() and item != ip]
+    )[:10]
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(path)
