@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.chamcong.zkteco'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.chamcong.zkteco"
+        minSdk 24
+        targetSdk 35
+        versionCode 2020
+        versionName "2.0.18"
+        ndk {
+            // Chaquopy: Python 3.10 hỗ trợ cả 32-bit và 64-bit
+            abiFilters "arm64-v8a", "armeabi-v7a"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.10"
+        // Máy build không cần Python 3.10: tắt biên dịch .pyc, không dùng pip
+        pyc {
+            src = false
+        }
+        // Gói `app` chứa template HTML và file tĩnh: phải giải nén ra đĩa thì
+        // Path(__file__) mới trỏ tới thư mục thật để đọc các file đó.
+        extractPackages("app")
+    }
+}

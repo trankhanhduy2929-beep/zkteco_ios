@@ -228,14 +228,20 @@ else:
 
 import app.main as main_module  # noqa: E402
 from app import auth as auth_module  # noqa: E402
-from app.config import ROOT_DIR, persist_zk_ip, read_ios_config, settings  # noqa: E402
+from app.config import (  # noqa: E402
+    ROOT_DIR,
+    ios_config_path,
+    persist_zk_ip,
+    read_ios_config,
+    settings,
+)
 from app.device import DeviceError, device  # noqa: E402
 
 # Cấu hình máy ZKTeco trên iPhone: file ios_config.json cạnh ios_server.py,
 # ví dụ {"zk_ip": "192.168.1.100", "zk_port": 4370, "zk_password": 0, "zk_timeout": 8}
 # File tự sinh lần đầu từ cấu hình hiện tại; IP/serial dò được sẽ ghi lại vào đây
 # để lần sau mở app tự kết nối, không phải cấu hình lại.
-_cfg_file = ROOT / "ios_config.json"
+_cfg_file = ios_config_path()
 _cfg = read_ios_config()
 if not _cfg_file.exists():
     try:

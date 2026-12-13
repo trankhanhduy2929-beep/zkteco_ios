@@ -67,9 +67,17 @@ class Settings:
 settings = Settings()
 
 
+def ios_config_path() -> Path:
+    """Đường dẫn ios_config.json; Android/iOS có thể đổi bằng biến môi trường."""
+    override = os.getenv("IOS_CONFIG_FILE")
+    if override:
+        return Path(override)
+    return ROOT_DIR / "ios_config.json"
+
+
 def read_ios_config() -> dict:
-    """Đọc ios_config.json cạnh project (chỉ tồn tại khi chạy độc lập trên iPhone)."""
-    path = ROOT_DIR / "ios_config.json"
+    """Đọc ios_config.json (chỉ tồn tại khi chạy độc lập trên thiết bị)."""
+    path = ios_config_path()
     if not path.exists():
         return {}
     try:
@@ -85,7 +93,7 @@ def persist_zk_ip(ip: str, serial: str | None = None) -> bool:
     Chỉ ghi khi file đã tồn tại (bootstrap/iOS tự tạo lúc khởi động);
     bản Home Assistant không có file này nên trả False — IP chỉ đổi trong lần chạy.
     """
-    path = ROOT_DIR / "ios_config.json"
+    path = ios_config_path()
     if not path.exists():
         return False
     data = read_ios_config()

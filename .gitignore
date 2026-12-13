@@ -13,3 +13,16 @@ ios_config.json
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Android build
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+# Bản chép tự động từ mã nguồn gốc (chạy android/sync_python.py để tạo lại)
+android/app/src/main/python/app/
+android/app/src/main/python/zk/
+android/app/src/main/python/vendor/
+android/app/src/main/python/ios_server.py
+
